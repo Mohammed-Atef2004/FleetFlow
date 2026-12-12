@@ -5,6 +5,8 @@ using Application.Features.Invoices.Commands.Issue;
 using Application.Features.Invoices.Commands.Pay;
 using Application.Features.Invoices.Queries.GetAll;
 using Application.Features.Invoices.Queries.GetById;
+using Application.Features.Users;
+using Application.Features.Users.Services;
 using Domain.Invoices.ValueObjects;
 using Domain.SharedKernel;
 using MediatR;
@@ -24,9 +26,11 @@ namespace API.Controllers;
 [Route("api/invoices")]
 public sealed class InvoiceController : ApiController
 {
+    private readonly IAuditService _audit;
     private Guid CurrentUserId => Guid.Parse(User.FindFirstValue("domain_user_id")!);
-    public InvoiceController(ISender sender) : base(sender)
+    public InvoiceController(ISender sender, IAuditService audit) : base(sender)
     {
+        _audit = audit;
     }
 
     [HttpGet]
@@ -64,6 +68,8 @@ public sealed class InvoiceController : ApiController
         if (result.IsFailure)
             return HandleFailure(result);
 
+        await this.AuditSuccessAsync(_audit, result.Value.Id, "Invoice", AuditActions.InvoiceCreated, cancellationToken);
+
         return CreatedAtAction(
             nameof(GetById),
             new { invoiceId = result.Value.Id },
@@ -85,6 +91,9 @@ public sealed class InvoiceController : ApiController
 
         var result = await _sender.Send(command, cancellationToken);
 
+        if (result.IsSuccess)
+            await this.AuditSuccessAsync(_audit, invoiceId, "Invoice", AuditActions.InvoiceItemAdded, cancellationToken);
+
         return result.IsSuccess ? Ok() : HandleFailure(result);
     }
 
@@ -95,6 +104,9 @@ public sealed class InvoiceController : ApiController
         var result = await _sender.Send(
             new IssueInvoiceCommand(InvoiceId.From(invoiceId)),
             cancellationToken);
+
+        if (result.IsSuccess)
+            await this.AuditSuccessAsync(_audit, invoiceId, "Invoice", AuditActions.InvoiceIssued, cancellationToken);
 
         return result.IsSuccess ? Ok() : HandleFailure(result);
     }
@@ -107,6 +119,9 @@ public sealed class InvoiceController : ApiController
             new PayInvoiceCommand(InvoiceId.From(invoiceId)),
             cancellationToken);
 
+        if (result.IsSuccess)
+            await this.AuditSuccessAsync(_audit, invoiceId, "Invoice", AuditActions.InvoicePaid, cancellationToken);
+
         return result.IsSuccess ? Ok() : HandleFailure(result);
     }
 
@@ -117,6 +132,9 @@ public sealed class InvoiceController : ApiController
         var result = await _sender.Send(
             new CancelInvoiceCommand(InvoiceId.From(invoiceId)),
             cancellationToken);
+
+        if (result.IsSuccess)
+            await this.AuditSuccessAsync(_audit, invoiceId, "Invoice", AuditActions.InvoiceCancelled, cancellationToken);
 
         return result.IsSuccess ? Ok() : HandleFailure(result);
     }

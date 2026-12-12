@@ -1,4 +1,5 @@
-﻿using Application.Features.Users.Services;
+using Application.Features.Users.Authorization;
+using Application.Features.Users.Services;
 using Domain.Users;
 using Domain.Users.Errors;
 
@@ -19,8 +20,15 @@ namespace Application.Features.Users.Commands.Admin.ReActivate
 
         public async Task<Result> Handle(ReactivateUserCommand command, CancellationToken ct)
         {
+            var actor = await _users.GetByIdAsync(command.ActorId, ct);
+            if (actor is null) return Result.Failure(UserErrors.NotFound);
+
             var user = await _users.GetByIdAsync(command.UserId, ct);
             if (user is null) return Result.Failure(UserErrors.NotFound);
+
+            var access = await UserAdministrationPolicy.EnsureCanManageAccountAsync(
+                actor, user, _audit, AuditActions.UserReactivated, ct);
+            if (access.IsFailure) return access;
 
             var result = user.Reactivate();
             if (result.IsFailure) return result;

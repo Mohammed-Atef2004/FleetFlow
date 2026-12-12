@@ -47,6 +47,9 @@ public static class UserErrors
     public static readonly Error AdminRoleManagementForbidden =
         new("User.AdminRoleManagementForbidden", "Only SuperAdmin can grant or change Admin accounts.");
 
+    public static readonly Error AdminAccountManagementForbidden =
+        new("User.AdminAccountManagementForbidden", "You are not allowed to modify this protected account.");
+
     public static readonly Error InvalidCredentials =
         new("User.InvalidCredentials", "Invalid email or password.");
 

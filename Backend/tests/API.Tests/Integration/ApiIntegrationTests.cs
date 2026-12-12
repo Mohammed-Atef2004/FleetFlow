@@ -124,6 +124,8 @@ public class ApiIntegrationTests
         reset.StatusCode.Should().Be(HttpStatusCode.OK,
             await reset.Content.ReadAsStringAsync());
 
+        (await client.GetAsync("/api/profile")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
         var oldRefresh = await factory.CreateClient().PostAsJsonAsync(
             "/api/authentication/refresh-token", new { refreshToken = oldRefreshToken });
         oldRefresh.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
@@ -204,6 +206,53 @@ public class ApiIntegrationTests
         throttled.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
         throttled.Content.Headers.ContentType!.MediaType
             .Should().Be("application/problem+json");
+    }
+
+    [Fact]
+    public async Task Five_failed_password_attempts_lock_customer_until_admin_unlocks_account()
+    {
+        await using var factory = new ApiFactory();
+        var customer = await factory.LoginCustomerAsync();
+
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            var response = await customer.Client.PostAsJsonAsync("/api/authentication/login", new
+            {
+                email = "customer@slfms.test",
+                password = "WrongPassword!1",
+            });
+            response.IsSuccessStatusCode.Should().BeFalse();
+        }
+
+        Guid customerId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var lockedCustomer = await db.DomainUsers.SingleAsync(user => user.Email.Value == "customer@slfms.test");
+            lockedCustomer.FailedLoginAttempts.Should().Be(5);
+            lockedCustomer.LockedUntil.Should().NotBeNull();
+            customerId = lockedCustomer.Id;
+        }
+
+        var correctPasswordWhileLocked = await customer.Client.PostAsJsonAsync("/api/authentication/login", new
+        {
+            email = "customer@slfms.test",
+            password = "CustomerPass1!",
+        });
+        correctPasswordWhileLocked.IsSuccessStatusCode.Should().BeFalse();
+
+        var admin = await factory.LoginAsync();
+        var unlock = await admin.Client.PostAsync($"/api/admin/users/{customerId}/unlock", content: null);
+        unlock.StatusCode.Should().Be(HttpStatusCode.NoContent,
+            await unlock.Content.ReadAsStringAsync());
+
+        var loginAfterUnlock = await customer.Client.PostAsJsonAsync("/api/authentication/login", new
+        {
+            email = "customer@slfms.test",
+            password = "CustomerPass1!",
+        });
+        loginAfterUnlock.StatusCode.Should().Be(HttpStatusCode.OK,
+            await loginAfterUnlock.Content.ReadAsStringAsync());
     }
 
     [Fact]
@@ -354,6 +403,101 @@ public class ApiIntegrationTests
             $"/api/admin/users/{adminId}/role", new { newRole = 1 });
         demotion.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
+
+    [Fact]
+    public async Task Admin_cannot_change_lifecycle_or_unlock_another_admin_account()
+    {
+        await using var factory = new ApiFactory();
+        var admin = await factory.LoginAsync();
+        var otherAdmin = await factory.LoginOtherAdminAsync();
+
+        using var targetProfile = JsonDocument.Parse(await (await otherAdmin.Client.GetAsync("/api/profile"))
+            .Content.ReadAsStringAsync());
+        var targetId = targetProfile.RootElement.GetProperty("id").GetGuid();
+
+        (await admin.Client.PostAsJsonAsync($"/api/admin/users/{targetId}/deactivate", new { reason = "test" }))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await admin.Client.PostAsJsonAsync($"/api/admin/users/{targetId}/reactivate", new { }))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var delete = await admin.Client.SendAsync(new HttpRequestMessage(
+            HttpMethod.Delete, $"/api/admin/users/{targetId}")
+        {
+            Content = JsonContent.Create(new { reason = "test" }),
+        });
+        delete.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await admin.Client.PostAsync($"/api/admin/users/{targetId}/unlock", content: null))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Role_change_invalidates_old_access_token_and_refresh_uses_current_role()
+    {
+        await using var factory = new ApiFactory();
+        var admin = await factory.LoginAsync();
+        var customer = await factory.LoginCustomerAsync();
+
+        using var profile = JsonDocument.Parse(await (await customer.Client.GetAsync("/api/profile"))
+            .Content.ReadAsStringAsync());
+        var customerId = profile.RootElement.GetProperty("id").GetGuid();
+
+        var changeRole = await admin.Client.PutAsJsonAsync(
+            $"/api/admin/users/{customerId}/role", new { newRole = 1 });
+        changeRole.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        (await customer.Client.GetAsync("/api/dashboard/summary"))
+            .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        var refreshed = await factory.CreateClient().PostAsJsonAsync(
+            "/api/authentication/refresh-token", new { refreshToken = customer.RefreshToken });
+        refreshed.StatusCode.Should().Be(HttpStatusCode.OK,
+            await refreshed.Content.ReadAsStringAsync());
+        using var refreshedBody = JsonDocument.Parse(await refreshed.Content.ReadAsStringAsync());
+        var accessToken = refreshedBody.RootElement.GetProperty("value").GetProperty("token").GetString()!;
+        var dispatcherClient = factory.CreateClient();
+        dispatcherClient.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", accessToken);
+        (await dispatcherClient.GetAsync("/api/dashboard/summary")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Deactivation_invalidates_existing_access_and_refresh_tokens()
+    {
+        await using var factory = new ApiFactory();
+        var admin = await factory.LoginAsync();
+        var customer = await factory.LoginCustomerAsync();
+
+        using var profile = JsonDocument.Parse(await (await customer.Client.GetAsync("/api/profile"))
+            .Content.ReadAsStringAsync());
+        var customerId = profile.RootElement.GetProperty("id").GetGuid();
+
+        var deactivate = await admin.Client.PostAsJsonAsync(
+            $"/api/admin/users/{customerId}/deactivate", new { reason = "integration test" });
+        deactivate.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        (await customer.Client.GetAsync("/api/profile")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        var refresh = await factory.CreateClient().PostAsJsonAsync(
+            "/api/authentication/refresh-token", new { refreshToken = customer.RefreshToken });
+        refresh.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Concurrent_refresh_requests_only_rotate_a_token_once()
+    {
+        await using var factory = new ApiFactory();
+        var login = await factory.LoginAsync();
+
+        var responses = await Task.WhenAll(
+            RefreshAsync(factory, login.RefreshToken),
+            RefreshAsync(factory, login.RefreshToken));
+
+        responses.Count(response => response.StatusCode == HttpStatusCode.OK).Should().Be(1);
+        responses.Count(response => response.StatusCode == HttpStatusCode.Unauthorized).Should().Be(1);
+        responses.Should().NotContain(response => response.StatusCode == HttpStatusCode.InternalServerError);
+    }
+
+    private static Task<HttpResponseMessage> RefreshAsync(ApiFactory factory, string refreshToken) =>
+        factory.CreateClient().PostAsJsonAsync(
+            "/api/authentication/refresh-token", new { refreshToken });
 
     [Fact]
     public async Task Shipment_list_returns_one_page_plus_metadata()

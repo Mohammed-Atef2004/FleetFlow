@@ -2,6 +2,8 @@ using Application.Features.Payments;
 using Application.Features.Payments.Queries;
 using Application.Payments.Commands.ProcessPayment;
 using Application.Payments.Commands.RefundPayment;
+using Application.Features.Users;
+using Application.Features.Users.Services;
 using Domain.SharedKernel;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -15,9 +17,11 @@ namespace API.Controllers;
 [Route("api/payments")]
 public sealed class PaymentsController : ApiController
 {
+    private readonly IAuditService _audit;
     private Guid CurrentUserId => Guid.Parse(User.FindFirstValue("domain_user_id")!);
-    public PaymentsController(ISender sender) : base(sender)
+    public PaymentsController(ISender sender, IAuditService audit) : base(sender)
     {
+        _audit = audit;
     }
 
     // =========================================================
@@ -34,6 +38,8 @@ public sealed class PaymentsController : ApiController
         if (result.IsFailure)
             return HandleFailure(result);
 
+        await this.AuditSuccessAsync(_audit, result.Value, "Payment", AuditActions.PaymentProcessed, ct);
+
         return Created($"/api/payments/{result.Value}", new { id = result.Value });
     }
 
@@ -45,6 +51,8 @@ public sealed class PaymentsController : ApiController
     public async Task<IActionResult> RefundPayment(Guid id, CancellationToken ct)
     {
         var result = await _sender.Send(new RefundPaymentCommand(id), ct);
+        if (result.IsSuccess)
+            await this.AuditSuccessAsync(_audit, id, "Payment", AuditActions.PaymentRefunded, ct);
         return result.IsSuccess ? NoContent() : HandleFailure(result);
     }
 

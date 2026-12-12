@@ -42,4 +42,16 @@ Keep business state transitions explicit and test failure/retry paths. For exter
 
 **Status:** Implemented.
 
-The SuperAdmin role cannot be assigned or changed through normal role-management operations. Standard Admin actors may manage non-admin user roles but cannot grant Admin or change an Admin account's role. The use case checks the actor's persisted role and records denied attempts, so authorization does not rely solely on a potentially stale role claim in an existing JWT.
+The SuperAdmin role cannot be assigned or changed through normal role-management operations. Standard Admin actors may manage ordinary accounts but cannot grant Admin or change, deactivate, reactivate, delete, or unlock an Admin account. The use cases check persisted actor/target roles and record denied attempts, so authorization does not rely solely on a potentially stale role claim in an existing JWT. The current observed role mapping is documented in `AUTHORIZATION_MATRIX.md`.
+
+## ADR-008 — Validate access-token account state on each authenticated request
+
+**Status:** Implemented; performance tradeoff recorded.
+
+After cryptographic JWT validation and blacklist check, middleware compares the token role to the persisted domain role, verifies the account remains active and undeleted, and rejects a token issued before the recorded password change. This makes role changes, deactivation, and password reset effective immediately for existing access tokens. It requires one account lookup per authenticated request; measure before replacing it with a distributed cache because cached state can delay revocation.
+
+## ADR-009 — Financial and claim audit records are best-effort
+
+**Status:** Implemented for successful lifecycle operations.
+
+The API records actor, entity, action, IP, and success for claim decisions, invoice lifecycle changes, and payment process/refund actions. `AuditService` intentionally logs and swallows persistence failures so an audit-store outage cannot make an already committed financial/domain action appear unsuccessful. If compliance requires durable audit as a transaction invariant, move these writes into the same transaction/outbox and add retry/alerting.

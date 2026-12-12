@@ -31,7 +31,7 @@ public sealed class ApiFactory : WebApplicationFactory<API.Program>
 {
     public const string AdminEmail = "admin@slfms.test";
     public const string AdminPassword = "Passw0rd!";
-    private readonly HashSet<string> _seededCustomerEmails = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _seededUserEmails = new(StringComparer.OrdinalIgnoreCase);
     private readonly bool _useEmailTestSink;
 
     public ApiFactory(bool useEmailTestSink = false) => _useEmailTestSink = useEmailTestSink;
@@ -135,9 +135,18 @@ public sealed class ApiFactory : WebApplicationFactory<API.Program>
     public Task<LoginResult> LoginOtherCustomerAsync() =>
         LoginCustomerAsync("other-customer@slfms.test", "othercustomer", "CustomerPass2!");
 
+    public Task<LoginResult> LoginDispatcherAsync() =>
+        LoginUserAsync("dispatcher@slfms.test", "dispatcher", "DispatcherPass1!", UserRole.Dispatcher);
+
+    public Task<LoginResult> LoginOtherAdminAsync() =>
+        LoginUserAsync("other.admin@slfms.test", "otheradmin", "AdminPass2!", UserRole.Admin);
+
     private async Task<LoginResult> LoginCustomerAsync(string email, string username, string password)
+        => await LoginUserAsync(email, username, password, UserRole.Customer);
+
+    private async Task<LoginResult> LoginUserAsync(string email, string username, string password, UserRole role)
     {
-        await SeedCustomerAsync(email, username, password);
+        await SeedUserAsync(email, username, password, role);
         var client = CreateClient();
         var response = await client.PostAsJsonAsync("/api/authentication/login", new { email, password });
         response.EnsureSuccessStatusCode();
@@ -150,12 +159,12 @@ public sealed class ApiFactory : WebApplicationFactory<API.Program>
         return new LoginResult(client, accessToken, refreshToken);
     }
 
-    private async Task SeedCustomerAsync(string emailAddress, string usernameValue, string password)
+    private async Task SeedUserAsync(string emailAddress, string usernameValue, string password, UserRole role)
     {
         await _seedGate.WaitAsync();
         try
         {
-            if (_seededCustomerEmails.Contains(emailAddress))
+            if (_seededUserEmails.Contains(emailAddress))
                 return;
 
             using var scope = Services.CreateScope();
@@ -163,8 +172,8 @@ public sealed class ApiFactory : WebApplicationFactory<API.Program>
             await db.Database.EnsureCreatedAsync();
 
             var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
-            if (!await roles.RoleExistsAsync(UserRole.Customer.ToString()))
-                await roles.CreateAsync(new IdentityRole(UserRole.Customer.ToString()));
+            if (!await roles.RoleExistsAsync(role.ToString()))
+                await roles.CreateAsync(new IdentityRole(role.ToString()));
 
             var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
             var identity = new ApplicationUser { UserName = emailAddress, Email = emailAddress, EmailConfirmed = true };
@@ -172,14 +181,14 @@ public sealed class ApiFactory : WebApplicationFactory<API.Program>
             if (!created.Succeeded)
                 throw new InvalidOperationException(string.Join(" | ", created.Errors.Select(e => e.Description)));
 
-            var assigned = await users.AddToRoleAsync(identity, UserRole.Customer.ToString());
+            var assigned = await users.AddToRoleAsync(identity, role.ToString());
             if (!assigned.Succeeded)
                 throw new InvalidOperationException(string.Join(" | ", assigned.Errors.Select(e => e.Description)));
 
             var email = Email.Create(emailAddress).Value;
             var username = Username.Create(usernameValue).Value;
             var domainUser = User.Create(identity.Id, email, username, "Integration", "Customer",
-                isEmailTaken: false, isUsernameTaken: false, UserRole.Customer).Value;
+                isEmailTaken: false, isUsernameTaken: false, role).Value;
             domainUser.ConfirmEmail();
             identity.DomainUserId = domainUser.Id;
             var updated = await users.UpdateAsync(identity);
@@ -188,7 +197,7 @@ public sealed class ApiFactory : WebApplicationFactory<API.Program>
 
             db.DomainUsers.Add(domainUser);
             await db.SaveChangesAsync();
-            _seededCustomerEmails.Add(emailAddress);
+            _seededUserEmails.Add(emailAddress);
         }
         finally
         {

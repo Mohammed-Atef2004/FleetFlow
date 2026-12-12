@@ -1,4 +1,5 @@
-﻿using Application.Features.Users.Services;
+using Application.Features.Users.Authorization;
+using Application.Features.Users.Services;
 using Domain.Users;
 using Domain.Users.Errors;
 
@@ -20,8 +21,15 @@ namespace Application.Features.Users.Commands.Admin.Deactivate
 
         public async Task<Result> Handle(DeactivateUserCommand command, CancellationToken ct)
         {
+            var actor = await _users.GetByIdAsync(command.ActorId, ct);
+            if (actor is null) return Result.Failure(UserErrors.NotFound);
+
             var user = await _users.GetByIdAsync(command.UserId, ct);
             if (user is null) return Result.Failure(UserErrors.NotFound);
+
+            var access = await UserAdministrationPolicy.EnsureCanManageAccountAsync(
+                actor, user, _audit, AuditActions.UserDeactivated, ct);
+            if (access.IsFailure) return access;
 
             var result = user.Deactivate(command.Reason);
             if (result.IsFailure) return result;

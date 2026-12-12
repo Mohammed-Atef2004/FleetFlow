@@ -95,7 +95,7 @@ public class ChangeRoleCommandHandlerTests
 
         var result = await _handler.Handle(Command(UserRole.SuperAdmin), CancellationToken.None);
 
-        result.Error.Should().Be(UserErrors.CannotAssignSuperAdminRole);
+        result.Error.Should().Be(UserErrors.AdminAccountManagementForbidden);
         _user.Role.Should().Be(UserRole.Customer);
         _identity.AssignedRoles.Should().BeEmpty();
         _identity.RemovedRoles.Should().BeEmpty();

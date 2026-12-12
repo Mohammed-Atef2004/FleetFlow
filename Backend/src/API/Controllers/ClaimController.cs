@@ -7,6 +7,8 @@ using Application.Features.Claims.DTOs;
 using Application.Features.Claims.Queries.GetClaimDetails;
 using Application.Features.Claims.Queries.GetClaimsByStatus;
 using Application.Features.Claims.Queries.GetPendingClaims;
+using Application.Features.Users;
+using Application.Features.Users.Services;
 using Domain.Claims.Enums;
 using Domain.Shipments;
 using Domain.Shipments.ValueObjects;
@@ -24,11 +26,13 @@ namespace API.Controllers;
 public sealed class ClaimsController : ApiController
 {
     private readonly IShipmentRepository _shipments;
+    private readonly IAuditService _audit;
     private Guid CurrentUserId => Guid.Parse(User.FindFirstValue("domain_user_id")!);
 
-    public ClaimsController(ISender sender, IShipmentRepository shipments) : base(sender)
+    public ClaimsController(ISender sender, IShipmentRepository shipments, IAuditService audit) : base(sender)
     {
         _shipments = shipments;
+        _audit = audit;
     }
 
     // =========================================================
@@ -53,6 +57,8 @@ public sealed class ClaimsController : ApiController
         if (result.IsFailure)
             return HandleFailure(result);
 
+        await this.AuditSuccessAsync(_audit, result.Value, "InsuranceClaim", AuditActions.ClaimSubmitted, ct);
+
         return Created($"/api/claims/{result.Value}", new { id = result.Value });
     }
 
@@ -64,6 +70,8 @@ public sealed class ClaimsController : ApiController
     public async Task<IActionResult> StartReview(Guid id, CancellationToken ct)
     {
         var result = await _sender.Send(new StartClaimReviewCommand(id), ct);
+        if (result.IsSuccess)
+            await this.AuditSuccessAsync(_audit, id, "InsuranceClaim", AuditActions.ClaimReviewStarted, ct);
         return result.IsSuccess ? NoContent() : HandleFailure(result);
     }
 
@@ -80,6 +88,9 @@ public sealed class ClaimsController : ApiController
         var result = await _sender.Send(
             new ApproveClaimCommand(id, request.ApprovedAmount, request.Currency),
             ct);
+
+        if (result.IsSuccess)
+            await this.AuditSuccessAsync(_audit, id, "InsuranceClaim", AuditActions.ClaimApproved, ct);
 
         return result.IsSuccess ? NoContent() : HandleFailure(result);
     }
@@ -98,6 +109,9 @@ public sealed class ClaimsController : ApiController
             new RejectClaimCommand(id, request.Reason),
             ct);
 
+        if (result.IsSuccess)
+            await this.AuditSuccessAsync(_audit, id, "InsuranceClaim", AuditActions.ClaimRejected, ct);
+
         return result.IsSuccess ? NoContent() : HandleFailure(result);
     }
 
@@ -109,6 +123,8 @@ public sealed class ClaimsController : ApiController
     public async Task<IActionResult> ProcessPayment(Guid id, CancellationToken ct)
     {
         var result = await _sender.Send(new ProcessClaimPaymentCommand(id), ct);
+        if (result.IsSuccess)
+            await this.AuditSuccessAsync(_audit, id, "InsuranceClaim", AuditActions.ClaimPaymentProcessed, ct);
         return result.IsSuccess ? NoContent() : HandleFailure(result);
     }
 

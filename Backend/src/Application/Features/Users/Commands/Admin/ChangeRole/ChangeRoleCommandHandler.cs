@@ -1,4 +1,5 @@
-﻿using Application.Features.Users.Services;
+using Application.Features.Users.Authorization;
+using Application.Features.Users.Services;
 using Domain.Users;
 using Domain.Users.Errors;
 
@@ -29,23 +30,12 @@ namespace Application.Features.Users.Commands.Admin.ChangeRole
             var user = await _users.GetByIdAsync(command.TargetUserId, ct);
             if (user is null) return Result.Failure(UserErrors.NotFound);
 
-            // The JWT role is checked by the API, but the persisted role is
-            // authoritative here so a stale Admin token cannot grant Admin.
-            if (actor.Role != UserRole.SuperAdmin &&
-                (actor.Role != UserRole.Admin || user.Role is UserRole.Admin or UserRole.SuperAdmin ||
-                 command.NewRole is UserRole.Admin or UserRole.SuperAdmin))
-            {
-                await _audit.LogAsync(new AuditEntry(
-                    ActorId: actor.Id,
-                    Action: AuditActions.UserChangeRole,
-                    EntityType: nameof(User),
-                    EntityId: user.Id,
-                    IpAddress: null,
-                    Succeeded: false,
-                    FailureReason: "Admin role management is reserved for SuperAdmin."), ct);
-
-                return Result.Failure(UserErrors.AdminRoleManagementForbidden);
-            }
+            // The persisted actor/target roles are authoritative so a stale
+            // Admin token cannot perform a privileged role change.
+            var accessResult = await UserAdministrationPolicy.EnsureCanChangeRoleAsync(
+                actor, user, command.NewRole, _audit, AuditActions.UserChangeRole, ct);
+            if (accessResult.IsFailure)
+                return accessResult;
 
             // Validate the domain transition first: a rejected change must not
             // touch the identity role store at all.

@@ -230,6 +230,19 @@ namespace API
                     "'Jwt:SecretKey' must be at least 32 characters: HS256 needs a 256-bit key.");
             }
 
+            if (string.IsNullOrWhiteSpace(jwtOptions.Issuer) ||
+                string.IsNullOrWhiteSpace(jwtOptions.Audience))
+            {
+                throw new InvalidOperationException(
+                    "Both 'Jwt:Issuer' and 'Jwt:Audience' must be configured for token validation.");
+            }
+
+            if (jwtOptions.AccessTokenMinutes <= 0 || jwtOptions.RefreshTokenDays <= 0)
+            {
+                throw new InvalidOperationException(
+                    "JWT access-token minutes and refresh-token days must both be greater than zero.");
+            }
+
             builder.Services.Configure<JwtOptions>(jwtSection);
 
             builder.Services.AddAuthentication(options =>

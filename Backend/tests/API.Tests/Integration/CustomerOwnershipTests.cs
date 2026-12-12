@@ -1,7 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Application.Features.Users;
 using FluentAssertions;
+using Infrastructure.Persistence.Data;
+using Infrastructure.Persistence.Entities;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace API.Tests.Integration;
 
@@ -24,6 +28,28 @@ public sealed class CustomerOwnershipTests
         firstShipments.RootElement.GetProperty("items")[0].GetProperty("id").GetString().Should().Be(firstShipment.ToString());
 
         (await firstCustomer.Client.GetAsync($"/api/shipments/{secondShipment}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await firstCustomer.Client.PostAsJsonAsync($"/api/shipments/{secondShipment}/packages", new
+        {
+            description = "Unauthorized package mutation",
+            weightValue = 1m,
+            weightUnit = 0,
+            length = 10m,
+            width = 10m,
+            height = 10m,
+            dimensionUnit = 0,
+        })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await firstCustomer.Client.PatchAsJsonAsync($"/api/shipments/{secondShipment}/address", new
+        {
+            street = "Changed by another customer", city = "Cairo", state = "Cairo",
+            zipCode = "11511", country = "Egypt",
+        })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await firstCustomer.Client.PostAsJsonAsync($"/api/shipments/{secondShipment}/cancel", new
+        {
+            reason = "Unauthorized cancellation", cancelledBy = "forged actor",
+        })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await firstCustomer.Client.DeleteAsync(
+            $"/api/shipments/{secondShipment}/packages/{Guid.NewGuid()}"))
+            .StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await firstCustomer.Client.GetAsync($"/api/claims/{firstClaim}")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await firstCustomer.Client.GetAsync($"/api/claims/{secondClaim}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
@@ -98,11 +124,61 @@ public sealed class CustomerOwnershipTests
         (await customer.Client.GetAsync("/api/dashboard/summary")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await customer.Client.GetAsync("/api/vehicles")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await customer.Client.GetAsync("/api/drivers")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await customer.Client.GetAsync("/api/shifts")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await customer.Client.GetAsync("/api/warehouses")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await customer.Client.GetAsync("/api/inventory")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await customer.Client.GetAsync("/api/ai/maintenance-forecast")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await customer.Client.GetAsync("/api/claims/pending")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await customer.Client.PutAsJsonAsync($"/api/claims/{Guid.NewGuid()}/start-review", new { }))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await customer.Client.PutAsJsonAsync($"/api/claims/{Guid.NewGuid()}/approve", new
+            { approvedAmount = 1m, currency = "USD" })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await customer.Client.PutAsJsonAsync($"/api/claims/{Guid.NewGuid()}/reject", new
+            { reason = "test" })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await customer.Client.PutAsync($"/api/payments/{Guid.NewGuid()}/refund", content: null))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await customer.Client.PostAsync($"/api/invoices/{Guid.NewGuid()}/pay", content: null))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Dispatcher_can_use_operations_but_not_admin_or_financial_controls()
+    {
+        await using var factory = new ApiFactory();
+        var dispatcher = await factory.LoginDispatcherAsync();
+
+        (await dispatcher.Client.GetAsync("/api/dashboard/summary")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await dispatcher.Client.GetAsync("/api/vehicles")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await dispatcher.Client.GetAsync("/api/admin/users")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await dispatcher.Client.PostAsJsonAsync("/api/payments/process", new { invoiceId = Guid.NewGuid() }))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await dispatcher.Client.PostAsync($"/api/invoices/{Guid.NewGuid()}/pay", content: null))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await dispatcher.Client.PutAsJsonAsync($"/api/claims/{Guid.NewGuid()}/approve", new
+            { approvedAmount = 1m, currency = "USD" }))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Successful_claim_and_financial_decisions_are_audited_with_actor()
+    {
+        await using var factory = new ApiFactory();
+        var customer = await factory.LoginCustomerAsync();
+        var admin = await factory.LoginAsync();
+        var shipmentId = await CreateShipmentAsync(customer.Client, "AUDIT-CLAIM-001");
+        var claimId = await SubmitClaimAsync(customer.Client, shipmentId);
+        var invoiceId = await CreateIssuedInvoiceAsync(admin.Client, shipmentId);
+        await ProcessPaymentAsync(admin.Client, invoiceId);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var records = db.AuditLogs.ToList();
+        records.Should().Contain(entry => entry.Action == AuditActions.ClaimSubmitted
+            && entry.ActorId != Guid.Empty && entry.EntityId == claimId);
+        records.Should().Contain(entry => entry.Action == AuditActions.InvoiceIssued
+            && entry.ActorId != Guid.Empty && entry.EntityId == invoiceId);
+        records.Should().Contain(entry => entry.Action == AuditActions.PaymentProcessed
+            && entry.ActorId != Guid.Empty);
     }
 
     private static async Task<Guid> CreateShipmentAsync(HttpClient client, string trackingNumber)
