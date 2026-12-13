@@ -1,30 +1,13 @@
-﻿using Domain.SharedKernel;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Net.NetworkInformation;
-using System.Text;
-using System.Threading.Tasks;
+﻿namespace Domain.Inventory.ValueObjects;
 
-namespace Domain.Inventory.ValueObjects
+/// <summary>
+/// Strongly-typed identifier for the InventoryItem aggregate. Modeled as a
+/// record so EF Core and LINQ equality comparisons match by <see cref="Value"/>
+/// rather than reference identity.
+/// </summary>
+public sealed record InventoryItemId(Guid Value)
 {
-    public sealed class InventoryItemId
-    {
-        public Guid Value { get; private set; }   
+    public static InventoryItemId New() => new(Guid.NewGuid());
 
-        private InventoryItemId() { } 
-
-        public InventoryItemId(Guid value)
-        {
-            Value = value;
-        }
-        public static InventoryItemId New()
-        {
-            return new InventoryItemId(Guid.NewGuid());
-        }
-        public static InventoryItemId From(Guid value)
-        {
-            return new InventoryItemId(value);
-        }
-    }
+    public static InventoryItemId From(Guid value) => new(value);
 }

@@ -4,12 +4,13 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { parseApiError } from '../../core/utils/error-parser';
+import { AppIconComponent } from '../../shared/components/app-icon.component';
 import { AuthLayoutComponent } from './auth-layout.component';
 
 @Component({
   selector: 'app-reset-password',
   standalone: true,
-  imports: [FormsModule, RouterLink, AuthLayoutComponent],
+  imports: [FormsModule, RouterLink, AuthLayoutComponent, AppIconComponent],
   template: `
     <app-auth-layout>
       <div class="auth-head">
@@ -22,24 +23,57 @@ import { AuthLayoutComponent } from './auth-layout.component';
       }
 
       <form (ngSubmit)="submit()" class="auth-form">
-        <div class="form-field">
-          <label for="userId">User ID (UUID)</label>
-          <input id="userId" name="userId" required [(ngModel)]="userId" class="mono" />
-        </div>
+        @if (fromLink()) {
+          <div class="alert alert-info">
+            Your reset credentials were loaded from the email link. Choose a new password below.
+          </div>
+        } @else {
+          <div class="form-field">
+            <label for="userId">User ID (UUID)</label>
+            <input id="userId" name="userId" required [(ngModel)]="userId" class="mono" />
+          </div>
 
-        <div class="form-field">
-          <label for="token">Reset Token (Base64Url)</label>
-          <input id="token" name="token" required [(ngModel)]="token" class="mono" />
-        </div>
+          <div class="form-field">
+            <label for="token">Reset Token (Base64Url)</label>
+            <input id="token" name="token" required [(ngModel)]="token" class="mono" />
+          </div>
+        }
 
         <div class="form-field">
           <label for="newPassword">New Password</label>
-          <input id="newPassword" name="newPassword" type="password" required [(ngModel)]="newPassword" />
+          <div class="password-field">
+            <input
+              id="newPassword"
+              name="newPassword"
+              [type]="showPassword() ? 'text' : 'password'"
+              autocomplete="new-password"
+              required
+              autofocus
+              [(ngModel)]="newPassword"
+            />
+            <button
+              type="button"
+              class="password-toggle"
+              (click)="showPassword.update((visible) => !visible)"
+              [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+              [attr.aria-pressed]="showPassword()"
+            >
+              <app-icon [name]="showPassword() ? 'eye-off' : 'eye'" [size]="16" />
+            </button>
+          </div>
         </div>
 
         <div class="form-field">
           <label for="twoFactorCode">2FA Code (if enabled)</label>
-          <input id="twoFactorCode" name="twoFactorCode" [(ngModel)]="twoFactorCode" placeholder="Optional 6-digit code" />
+          <input
+            id="twoFactorCode"
+            name="twoFactorCode"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="6"
+            [(ngModel)]="twoFactorCode"
+            placeholder="Optional 6-digit code"
+          />
         </div>
 
         <button type="submit" class="btn btn-primary full-btn" [disabled]="loading()">
@@ -76,10 +110,13 @@ export class ResetPasswordComponent implements OnInit {
 
   readonly loading = signal(false);
   readonly errorMsg = signal('');
+  readonly showPassword = signal(false);
+  readonly fromLink = signal(false);
 
   ngOnInit(): void {
     this.userId = this.route.snapshot.queryParamMap.get('userId') ?? '';
     this.token = this.route.snapshot.queryParamMap.get('token') ?? '';
+    this.fromLink.set(!!this.userId && !!this.token);
   }
 
   submit(): void {

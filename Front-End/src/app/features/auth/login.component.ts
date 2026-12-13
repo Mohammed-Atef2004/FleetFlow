@@ -4,12 +4,13 @@ import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { parseApiError } from '../../core/utils/error-parser';
+import { AppIconComponent } from '../../shared/components/app-icon.component';
 import { AuthLayoutComponent } from './auth-layout.component';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [FormsModule, RouterLink, AuthLayoutComponent],
+  imports: [FormsModule, RouterLink, AuthLayoutComponent, AppIconComponent],
   template: `
     <app-auth-layout>
       @if (!twoFactorUserId()) {
@@ -30,6 +31,8 @@ import { AuthLayoutComponent } from './auth-layout.component';
               name="email"
               type="email"
               required
+              autocomplete="email"
+              autofocus
               [(ngModel)]="email"
               placeholder="operator@slfms.com"
             />
@@ -37,14 +40,26 @@ import { AuthLayoutComponent } from './auth-layout.component';
 
           <div class="form-field">
             <label for="password">Password</label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              required
-              [(ngModel)]="password"
-              placeholder="••••••••"
-            />
+            <div class="password-field">
+              <input
+                id="password"
+                name="password"
+                [type]="showPassword() ? 'text' : 'password'"
+                required
+                autocomplete="current-password"
+                [(ngModel)]="password"
+                placeholder="••••••••"
+              />
+              <button
+                type="button"
+                class="password-toggle"
+                (click)="showPassword.update((visible) => !visible)"
+                [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+                [attr.aria-pressed]="showPassword()"
+              >
+                <app-icon [name]="showPassword() ? 'eye-off' : 'eye'" [size]="16" />
+              </button>
+            </div>
           </div>
 
           <div class="row-between">
@@ -76,8 +91,12 @@ import { AuthLayoutComponent } from './auth-layout.component';
               id="totpCode"
               name="totpCode"
               type="text"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              pattern="[0-9]*"
               maxlength="6"
               required
+              autofocus
               [(ngModel)]="totpCode"
               placeholder="123456"
               class="mono totp-input"
@@ -91,7 +110,7 @@ import { AuthLayoutComponent } from './auth-layout.component';
           <button
             type="button"
             class="btn btn-secondary full-btn"
-            (click)="twoFactorUserId.set(null); errorMsg.set('')"
+            (click)="twoFactorUserId.set(null); errorMsg.set(''); showPassword.set(false)"
           >
             Back to Login
           </button>
@@ -143,6 +162,7 @@ export class LoginComponent {
 
   readonly loading = signal(false);
   readonly errorMsg = signal('');
+  readonly showPassword = signal(false);
   readonly twoFactorUserId = signal<string | null>(null);
 
   submitLogin(): void {

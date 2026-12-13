@@ -1,10 +1,23 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
+import { ThemeService } from '../../core/services/theme.service';
+import { AppIconComponent } from '../../shared/components/app-icon.component';
 
 @Component({
   selector: 'app-auth-layout',
   standalone: true,
+  imports: [AppIconComponent],
   template: `
     <div class="auth-page">
+      <button
+        type="button"
+        class="auth-theme-toggle"
+        (click)="theme.toggle()"
+        [attr.aria-label]="theme.isDark() ? 'Switch to light theme' : 'Switch to dark theme'"
+        [title]="theme.isDark() ? 'Switch to light theme' : 'Switch to dark theme'"
+      >
+        <app-icon [name]="theme.isDark() ? 'sun' : 'moon'" [size]="18" />
+      </button>
+
       <div class="auth-hero">
         <div class="hero-inner">
           <div class="hero-badge">SLFMS v1.0 · .NET 10 + Angular</div>
@@ -30,6 +43,13 @@ import { Component } from '@angular/core';
         </div>
       </div>
       <div class="auth-panel">
+        <div class="auth-brand">
+          <div class="brand-logo">SL</div>
+          <div class="brand-text">
+            <strong>SLFMS</strong>
+            <span>Control Tower</span>
+          </div>
+        </div>
         <div class="auth-card">
           <ng-content />
         </div>
@@ -42,6 +62,37 @@ import { Component } from '@angular/core';
       display: grid;
       grid-template-columns: 1.05fr 1fr;
       background: var(--bg-canvas);
+      position: relative;
+    }
+
+    .auth-theme-toggle {
+      position: absolute;
+      top: 18px;
+      right: 18px;
+      z-index: 10;
+      width: 36px;
+      height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      cursor: pointer;
+      box-shadow: var(--shadow-xs);
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+
+      &:hover {
+        background: var(--bg-subtle);
+        border-color: var(--border-strong);
+        color: var(--text-primary);
+      }
+
+      &:focus-visible {
+        outline: none;
+        box-shadow: 0 0 0 3px var(--primary-ring);
+      }
     }
 
     .auth-hero {
@@ -108,9 +159,44 @@ import { Component } from '@angular/core';
 
     .auth-panel {
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
+      gap: 18px;
       padding: 32px 24px;
+    }
+
+    .auth-brand {
+      display: none;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #06b6d4);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.04em;
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+      strong {
+        font-size: 16px;
+        letter-spacing: 0.02em;
+      }
+      span {
+        font-size: 11.5px;
+        color: var(--text-muted);
+      }
     }
 
     .auth-card {
@@ -126,7 +212,16 @@ import { Component } from '@angular/core';
     @media (max-width: 900px) {
       .auth-page { grid-template-columns: 1fr; }
       .auth-hero { display: none; }
+      .auth-panel { padding-top: 56px; }
+      .auth-brand { display: flex; }
+    }
+
+    @media (max-width: 480px) {
+      .auth-panel { padding: 48px 16px 24px; }
+      .auth-card { padding: 24px; }
     }
   `]
 })
-export class AuthLayoutComponent {}
+export class AuthLayoutComponent {
+  readonly theme = inject(ThemeService);
+}

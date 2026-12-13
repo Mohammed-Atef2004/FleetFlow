@@ -17,6 +17,7 @@ interface NavGroup {
   imports: [FormsModule, RouterOutlet, RouterLink, RouterLinkActive, AppIconComponent],
   template: `
     <div class="shell" [class.sidebar-collapsed]="collapsed()">
+      <a class="skip-link" href="#main-content">Skip to main content</a>
       <aside class="sidebar" [class.mobile-open]="mobileOpen()">
         <div class="brand">
           <div class="brand-logo">SL</div>
@@ -31,7 +32,7 @@ interface NavGroup {
           </button>
         </div>
 
-        <nav class="nav-groups">
+        <nav class="nav-groups" aria-label="Primary">
           @for (group of visibleGroups(); track group.label) {
             <div class="nav-group">
               @if (!collapsed()) {
@@ -41,6 +42,7 @@ interface NavGroup {
                 <a
                   [routerLink]="item.route"
                   routerLinkActive="active"
+                  ariaCurrentWhenActive="page"
                   class="nav-item"
                   (click)="mobileOpen.set(false)"
                   [title]="item.label"
@@ -121,7 +123,7 @@ interface NavGroup {
           </div>
         </header>
 
-        <main class="content">
+        <main class="content" id="main-content" tabindex="-1">
           <router-outlet />
         </main>
       </div>

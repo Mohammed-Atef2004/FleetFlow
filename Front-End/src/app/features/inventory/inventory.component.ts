@@ -542,10 +542,7 @@ export class InventoryComponent implements OnInit {
     this.modal.set('details');
     this.api.getById(item.id).subscribe({
       next: (d) => this.itemDetails.set(d),
-      error: (err) =>
-        this.detailError.set(
-          `${parseApiError(err)} (Note: backend GET /api/inventory/{id} uses strongly-typed InventoryItemId without a route TypeConverter.)`
-        )
+      error: (err) => this.detailError.set(parseApiError(err))
     });
   }
 
