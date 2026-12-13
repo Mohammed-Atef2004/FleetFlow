@@ -7,8 +7,8 @@ This is the resume point for continuing the security and product-completion work
 ## Current repository state
 
 - Branch: `demo/local-demo-build`.
-- Current local HEAD before final cleanup commit: merge `e0edd8b` (local rate-limit commit `76a4b99` plus remote `main` merge `15b8617`).
-- Current uncommitted cleanup fixes stray branch-name text from the remote merge in the payment seeder, API test factory, and register template. It also repairs the merged frontend contract tests: use a real customer for Admin unlock, send the required shipment ID when creating an invoice, and supply the required invoice service argument.
+- Latest pushed commit: `acf0e4b Repair merged seed and frontend contract checks` on `demo/local-demo-build`; it includes local rate-limit commit `76a4b99` and merge of remote `main` (`15b8617`).
+- Cleaned stray branch-name text from the merged payment seeder, API test factory, and register template. Repaired merged frontend contract tests to use a real customer for Admin unlock, send the required shipment ID when creating an invoice, and supply the required invoice service argument.
 - Email rate limits are implemented: public verification attempts per IP; authenticated email-change messages per IP + domain user ID. Tests show another account sharing the same IP retains its own quota.
 - Latest complete verification on the merged and repaired tree: `dotnet test SLFM.sln --no-restore` — **800 passed, 0 failed, 0 skipped** (Domain 381, Application 270, API 137, Architecture 12); frontend `npm test -- --watch=false` — **94 passed, 0 failed** (21 files); `npm run build` succeeds without Angular warnings.
 - `git diff --check` passed. CRLF normalization warnings may appear; they are not whitespace errors.
@@ -16,7 +16,7 @@ This is the resume point for continuing the security and product-completion work
 
 ## Next actions, in order
 
-1. Finish committing and pushing the validated cleanup fixups to `origin/demo/local-demo-build` (the user explicitly asked for this); then ensure the working tree is clean.
+1. Confirm `git status` is clean and that `demo/local-demo-build` tracks `origin/demo/local-demo-build` at `acf0e4b` or newer.
 2. Re-read `IMPLEMENTATION_ROADMAP.md` and `AUTHORIZATION_MATRIX.md`. Continue P1 by comparing sensitive controller routes with the role matrix and adding targeted negative authorization and object-ownership tests where a gap is evidenced. Keep changes focused and run affected tests, followed by the full backend suite.
 3. Verify rate-limit behavior in deployment and decide whether multiple instances require a distributed limiter. Keep current email verification. Provider delivery still requires real SMTP configuration and cannot be certified with the test email sink.
 4. Review financial state transitions: transaction boundaries, retry/idempotency, and failure audit coverage. Payments remain mock/demo only until a provider and signed webhook flow are selected and implemented.
