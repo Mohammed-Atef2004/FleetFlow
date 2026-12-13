@@ -23,6 +23,7 @@ Current API controller policies inspected on 12 December 2026. Route-level gates
 - Admin denial when attempting to assign Admin or change an Admin account's role is integration tested. The domain prevents changing the seeded SuperAdmin role, with a domain test.
 - Authenticated requests reject stale role claims and inactive/deleted accounts; integration tests cover role-change and deactivation invalidation.
 - Successful claim/invoice/payment lifecycle changes are audit logged with actor and entity context.
+- Anonymous email confirmation/change-confirmation token attempts are rate limited per client IP; authenticated email-change mail sends are rate limited per IP + domain account. API integration tests cover both limits.
 - Backend role gates remain the security boundary; frontend visibility is only presentation. Customer shipment-detail action visibility has a frontend test.
 
 ## Items still requiring focused review

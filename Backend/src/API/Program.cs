@@ -289,13 +289,21 @@ namespace API
             // ==========================
             // 6b. Rate limiting
             // ==========================
-            // Only the anonymous authentication endpoints are throttled. The
-            // partition is the client IP, so one abusive caller cannot lock
-            // other users out.
+            // Throttle authentication and public email-link attempts per IP.
+            // Email-change messages are throttled by client IP + authenticated
+            // account so one user cannot flood a mailbox with confirmation mail.
             var authPermitLimit = builder.Configuration
                 .GetValue("RateLimiting:Auth:PermitLimit", 10);
             var authWindowSeconds = builder.Configuration
                 .GetValue("RateLimiting:Auth:WindowSeconds", 60);
+            var emailVerificationPermitLimit = builder.Configuration
+                .GetValue("RateLimiting:EmailVerification:PermitLimit", 10);
+            var emailVerificationWindowSeconds = builder.Configuration
+                .GetValue("RateLimiting:EmailVerification:WindowSeconds", 60);
+            var emailChangePermitLimit = builder.Configuration
+                .GetValue("RateLimiting:EmailChange:PermitLimit", 5);
+            var emailChangeWindowSeconds = builder.Configuration
+                .GetValue("RateLimiting:EmailChange:WindowSeconds", 60);
 
             builder.Services.AddRateLimiter(options =>
             {
@@ -311,6 +319,32 @@ namespace API
                             QueueLimit = 0,
                             AutoReplenishment = true,
                         }));
+
+                options.AddPolicy(RateLimitPolicies.EmailVerification, httpContext =>
+                    RateLimitPartition.GetFixedWindowLimiter(
+                        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                        factory: _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = emailVerificationPermitLimit,
+                            Window = TimeSpan.FromSeconds(emailVerificationWindowSeconds),
+                            QueueLimit = 0,
+                            AutoReplenishment = true,
+                        }));
+
+                options.AddPolicy(RateLimitPolicies.EmailChange, httpContext =>
+                {
+                    var ipAddress = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+                    var userId = httpContext.User.FindFirst("domain_user_id")?.Value ?? "anonymous";
+                    return RateLimitPartition.GetFixedWindowLimiter(
+                        partitionKey: $"{ipAddress}:{userId}",
+                        factory: _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = emailChangePermitLimit,
+                            Window = TimeSpan.FromSeconds(emailChangeWindowSeconds),
+                            QueueLimit = 0,
+                            AutoReplenishment = true,
+                        });
+                });
             });
 
             // Authenticated by default: a new controller is protected unless it
@@ -380,9 +414,11 @@ namespace API
             app.UseHttpsRedirection();
             app.UseCors("AllowAngular");
 
-            app.UseRateLimiter();
-
             app.UseAuthentication();
+
+            // Run after authentication so account-scoped policies can use the
+            // persisted domain user ID claim from the validated access token.
+            app.UseRateLimiter();
 
             app.UseMiddleware<BlacklistMiddleware>();
 

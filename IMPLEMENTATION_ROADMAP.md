@@ -37,7 +37,8 @@ Acceptance: clean test database; no cross-tenant leakage; local registration/log
 - [x] Verify application email confirmation, password recovery, and unknown-account response through an isolated test sink.
 - [x] Verify expired confirmation/reset links, safe repeated confirmation, and rejection of replayed password-reset tokens through an isolated test sink.
 - [x] Verify simulated password-reset email delivery failure preserves the generic response and is recorded in the audit log.
-- [ ] Review resend throttling and verify actual provider configuration/delivery.
+- [x] Rate-limit public email confirmation token attempts per client IP and authenticated email-change requests per client IP + domain user ID.
+- [ ] Verify actual provider configuration/delivery and review deployment-level resend limits across multiple API instances.
 - [x] Draft role-to-route/use-case matrix and test representative Customer, Dispatcher, and Admin boundaries.
 - [ ] Complete negative tests for every sensitive route and remaining command-level resource ownership rule.
 - [x] Audit denied role/account management attempts and block Admin privilege escalation or Admin-account lifecycle changes.

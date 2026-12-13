@@ -80,6 +80,10 @@ public sealed class ApiFactory : WebApplicationFactory<API.Program>
                 // production defaults.
                 ["RateLimiting:Auth:PermitLimit"] = "10",
                 ["RateLimiting:Auth:WindowSeconds"] = "60",
+                ["RateLimiting:EmailVerification:PermitLimit"] = "10",
+                ["RateLimiting:EmailVerification:WindowSeconds"] = "60",
+                ["RateLimiting:EmailChange:PermitLimit"] = "5",
+                ["RateLimiting:EmailChange:WindowSeconds"] = "60",
             }));
 
         builder.ConfigureTestServices(services =>

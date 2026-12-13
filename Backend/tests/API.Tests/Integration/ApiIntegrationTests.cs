@@ -318,6 +318,53 @@ public class ApiIntegrationTests
     }
 
     [Fact]
+    public async Task Email_confirmation_token_attempts_are_rate_limited_per_client()
+    {
+        await using var factory = new ApiFactory();
+        var client = factory.CreateClient();
+        var responses = new List<HttpResponseMessage>();
+
+        for (var attempt = 0; attempt < 11; attempt++)
+        {
+            responses.Add(await client.GetAsync(
+                $"/api/authentication/confirm-email?userId={Guid.NewGuid()}&token=%25%25%25"));
+        }
+
+        responses[^1].StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+    }
+
+    [Fact]
+    public async Task Email_change_requests_are_rate_limited_per_authenticated_account()
+    {
+        await using var factory = new ApiFactory();
+        var customer = await factory.LoginCustomerAsync();
+        var responses = new List<HttpResponseMessage>();
+
+        for (var attempt = 0; attempt < 6; attempt++)
+        {
+            responses.Add(await customer.Client.PostAsJsonAsync("/api/profile/change-email", new
+            {
+                newEmail = "next.email@slfms.test",
+                currentPassword = "CustomerPass1!",
+                twoFactorCode = (string?)null,
+            }));
+        }
+
+        responses.Take(5).Should().OnlyContain(response => response.StatusCode == HttpStatusCode.OK);
+        responses[^1].StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+
+        var otherCustomer = await factory.LoginOtherCustomerAsync();
+        var otherAccountRequest = await otherCustomer.Client.PostAsJsonAsync("/api/profile/change-email", new
+        {
+            newEmail = "other.next.email@slfms.test",
+            currentPassword = "CustomerPass2!",
+            twoFactorCode = (string?)null,
+        });
+        otherAccountRequest.StatusCode.Should().Be(HttpStatusCode.OK,
+            "email-change limits should be isolated per account even when users share an IP");
+    }
+
+    [Fact]
     public async Task Five_failed_password_attempts_lock_customer_until_admin_unlocks_account()
     {
         await using var factory = new ApiFactory();

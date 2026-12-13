@@ -13,4 +13,10 @@ public static class RateLimitPolicies
     /// bombing are throttled per client IP.
     /// </summary>
     public const string Authentication = "authentication";
+
+    /// <summary>Limits public attempts to validate email confirmation links.</summary>
+    public const string EmailVerification = "email-verification";
+
+    /// <summary>Limits authenticated requests that send email-change messages.</summary>
+    public const string EmailChange = "email-change";
 }

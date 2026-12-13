@@ -8,6 +8,8 @@ Updated: 13 December 2026
 - Added customer ownership integration tests covering shipments, claims, issued/draft invoices, and related payments.
 - Verified full backend solution test suite after the latest lockout coverage: **795 passed, 0 failed, 0 skipped** (Domain 381, Application 270, Architecture 12, API 132).
 - Reverified the full backend suite after adding email-link lifecycle and delivery-failure coverage: **797 passed, 0 failed, 0 skipped** (Domain 381, Application 270, Architecture 12, API 134).
+- Full backend suite after introducing the email-verification and email-change rate limits: **799 passed, 0 failed, 0 skipped** (Domain 381, Application 270, Architecture 12, API 136). The account-scoped email-change limit test also confirms another account sharing the same IP remains allowed.
+- Added dedicated rate-limit policies for public email verification attempts and authenticated email-change messages. Email changes are partitioned by remote IP + validated domain-user ID, so one account cannot flood a mailbox while other accounts on the same IP retain separate buckets. Focused integration tests passed.
 - Added an API integration test proving five bad passwords lock the customer account, correct credentials remain blocked while locked, Admin unlock restores access, and correct login succeeds afterward. The focused test passed.
 - Audited role enum, staff/customer route boundaries, shipment/claims/invoice/payment flows, and payment gateway registration.
 - Wrote `PRODUCT_AUDIT.md`, `IMPLEMENTATION_ROADMAP.md`, and `ARCHITECTURAL_DECISIONS.md`.
@@ -40,10 +42,11 @@ Updated: 13 December 2026
 - Email token expiry/reuse and password-reset delivery-failure handling are covered end-to-end; latest full suite passes **797/797**.
 - Authorization matrix: first pass documented and representative Customer/Dispatcher/Admin boundaries tested; remaining actions and object ownership are still in the roadmap.
 - Application-level email verification and password recovery: covered via the test sink, including expiration, reset-token replay rejection, and simulated delivery failure audit. Actual SMTP provider delivery, resend throttling policy, and production URL/key configuration still need review or environment-level verification.
+- Email verification token guessing and authenticated email-change mail floods are rate limited and covered by API tests. A second account sharing the IP is independently allowed. Per-process limiter state still needs distributed enforcement/config review for multi-instance production deployments.
 - Payment provider: mock implementation; demo only.
 - Deployment runtime/operations: not revalidated in this work session.
 - Frontend production build: passed with the offline-safe fonts setting; actual runtime Google Fonts availability remains browser/network dependent, with system font fallbacks configured.
 
 ## Next action
 
-Continue the remaining sensitive route/object-ownership tests and review resend throttling. Verify real SMTP delivery, strong JWT secrets, and persistent Data Protection keys in deployment. Measure the per-request account lookup added for immediate token role/status revocation and consider a distributed invalidation cache if traffic warrants it.
+Continue the remaining sensitive route/object-ownership tests. Verify real SMTP delivery, strong JWT secrets, and persistent Data Protection keys in deployment. Measure the per-request account lookup added for immediate token role/status revocation and consider a distributed invalidation cache if traffic warrants it.

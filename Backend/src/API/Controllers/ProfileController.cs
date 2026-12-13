@@ -7,7 +7,9 @@ using Application.Features.Users.Queries.GetUserById;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using System.Security.Claims;
+using API.Security;
 
 namespace API.Controllers;
 
@@ -45,6 +47,7 @@ public class ProfileController : ControllerBase
     }
 
     [HttpPost("change-email")]
+    [EnableRateLimiting(RateLimitPolicies.EmailChange)]
     public async Task<IActionResult> ChangeEmail(
         [FromBody] ChangeEmailRequest request,
         CancellationToken cancellationToken)

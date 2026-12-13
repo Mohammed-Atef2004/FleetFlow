@@ -108,6 +108,7 @@ namespace API.Controllers
 
         [HttpGet("confirm-email")]
         [AllowAnonymous]
+        [EnableRateLimiting(RateLimitPolicies.EmailVerification)]
         public async Task<IActionResult> ConfirmEmail([FromQuery] Guid userId, [FromQuery] string token, CancellationToken ct)
         {
             if (!Base64Url.TryDecode(token, out var decodedBytes))
@@ -124,6 +125,7 @@ namespace API.Controllers
 
         [HttpGet("confirm-email-change")]
         [AllowAnonymous]
+        [EnableRateLimiting(RateLimitPolicies.EmailVerification)]
         public async Task<IActionResult> ConfirmEmailChange(
             [FromQuery] Guid userId,
             [FromQuery] string newEmail,
