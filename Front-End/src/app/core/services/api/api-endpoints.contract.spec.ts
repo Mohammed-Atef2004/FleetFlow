@@ -409,7 +409,7 @@ describe('Frontend-to-Backend API Endpoint Contracts', () => {
     invoices.getById('inv1').subscribe();
     expect(httpMock.expectOne('/api/invoices/inv1').request.method).toBe('GET');
 
-    invoices.create().subscribe();
+    invoices.create('shipment-1').subscribe();
     expect(httpMock.expectOne('/api/invoices').request.method).toBe('POST');
 
     invoices.addItem('inv1', { description: 'Fee', price: 100, quantity: 1 }).subscribe();

@@ -4,13 +4,12 @@ import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { parseApiError } from '../../core/utils/error-parser';
-import { AppIconComponent } from '../../shared/components/app-icon.component';
 import { AuthLayoutComponent } from './auth-layout.component';
 
 @Component({
   selector: 'app-register',
   standalone: true,
-  imports: [FormsModule, RouterLink, AuthLayoutComponent, AppIconComponent],
+  imports: [FormsModule, RouterLink, AuthLayoutComponent],
   template: `
     <app-auth-layout>
       <div class="auth-head">
@@ -69,7 +68,6 @@ import { AuthLayoutComponent } from './auth-layout.component';
 
         <div class="form-field">
           <label for="password">Password</label>
- demo/local-demo-build
           <input id="password" name="password" type="password" required [(ngModel)]="password" />
           <span class="field-hint">Use at least 8 characters. A longer passphrase is recommended.</span>
 

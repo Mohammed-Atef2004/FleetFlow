@@ -439,10 +439,8 @@ public sealed class DemoDataSeeder
         Ok(refundedPayment.Refund(), "refund payment");
 
         var failedPayment = Ok(
- demo/local-demo-build
             Payment.Create(issuedInvoice.Id, issuedInvoice.TotalPrice,
                 Ok(PaymentMethod.CreditCard("Visa", "4242"), "payment method")),
-
             "payment");
         Ok(failedPayment.Fail("DEMO-TX-1003", "Card declined by the issuing bank."), "fail payment");
 
