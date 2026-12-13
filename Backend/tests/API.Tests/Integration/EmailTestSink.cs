@@ -8,6 +8,7 @@ public sealed class EmailTestSink : IEmailService
 {
     public string? ConfirmationLink { get; private set; }
     public string? PasswordResetLink { get; private set; }
+    public bool FailPasswordResetDelivery { get; set; }
 
     public Task<Result> SendConfirmationEmailAsync(string email, string name, string confirmationLink, CancellationToken ct = default)
     {
@@ -17,6 +18,9 @@ public sealed class EmailTestSink : IEmailService
 
     public Task<Result> SendPasswordResetEmailAsync(string email, string name, string token, CancellationToken ct = default)
     {
+        if (FailPasswordResetDelivery)
+            return Task.FromResult(Result.Failure(new Error("Email.DeliveryFailed", "Simulated email delivery failure.")));
+
         PasswordResetLink = token;
         return Task.FromResult(Result.Success());
     }

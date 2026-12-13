@@ -1,6 +1,6 @@
 # Implementation Roadmap
 
-Updated: 12 December 2026. Status is based on code inspected in this repository.
+Updated: 13 December 2026. Status is based on code inspected in this repository.
 
 ## P0 — Customer access and test isolation (in progress)
 
@@ -11,7 +11,7 @@ Updated: 12 December 2026. Status is based on code inspected in this repository.
 - [x] Diagnose registration test-host 500: Data Protection attempted to write under a protected user profile; test host now uses ephemeral keys.
 - [x] Exercise registration, Development-mode confirmation, login/JWT issuance, refresh rotation/replay rejection, and logout revocation through integration tests.
 - [x] Verify five failed password attempts lock a customer account until an Admin unlocks it, then confirm login works again.
-- [x] Verify confirmation links, unconfirmed-login blocking, password reset, refresh-token revocation, and uniform forgot-password responses through an isolated email test sink.
+- [x] Verify confirmation links, unconfirmed-login blocking, password reset, refresh-token revocation, uniform forgot-password responses, token expiration/reuse, and simulated delivery failure through an isolated email test sink.
 - [ ] Verify actual SMTP provider credentials, delivery, bounce/failure behavior, and production link host/HTTPS configuration.
 - [x] Add negative authorization tests for customer access to staff routes and financial controls.
 - [x] Verify the reserved SuperAdmin role cannot be assigned through the Admin API.
@@ -35,7 +35,9 @@ Acceptance: clean test database; no cross-tenant leakage; local registration/log
 - [ ] Verify the concurrency guarantee against SQL Server and multi-instance deployment; in-memory HTTP race test is not a production database substitute.
 - [ ] Review JWT configuration, key length/rotation, issuer/audience, HTTPS, CORS, and production secret sources.
 - [x] Verify application email confirmation, password recovery, and unknown-account response through an isolated test sink.
-- [ ] Verify expired/used links, resend throttling, delivery failure behavior, and actual provider configuration.
+- [x] Verify expired confirmation/reset links, safe repeated confirmation, and rejection of replayed password-reset tokens through an isolated test sink.
+- [x] Verify simulated password-reset email delivery failure preserves the generic response and is recorded in the audit log.
+- [ ] Review resend throttling and verify actual provider configuration/delivery.
 - [x] Draft role-to-route/use-case matrix and test representative Customer, Dispatcher, and Admin boundaries.
 - [ ] Complete negative tests for every sensitive route and remaining command-level resource ownership rule.
 - [x] Audit denied role/account management attempts and block Admin privilege escalation or Admin-account lifecycle changes.

@@ -1,23 +1,23 @@
 # Next Session Roadmap
 
-Updated: 12 December 2026
+Updated: 13 December 2026
 
 This is the resume point for continuing the security and product-completion work. Read this file together with `IMPLEMENTATION_ROADMAP.md`, `IMPLEMENTATION_PROGRESS.md`, and `AUTHORIZATION_MATRIX.md` before changing code. The user asked to continue the existing plan and explicitly asked to commit and push the current work. Do not restart the audit or repeat completed work.
 
 ## Current repository state
 
 - Branch: `demo/local-demo-build`.
-- Latest previously committed work: `6e2dcd3 Harden customer and admin security workflows`.
-- The current uncommitted batch adds persisted-role/account-state JWT revocation, password-change session invalidation, admin account-management policy, financial lifecycle audit events, JWT startup validation, ownership/authorization integration tests, account lockout integration coverage, and the docs listed below.
-- Latest complete backend verification: `dotnet test SLFM.sln --no-restore` — **795 passed, 0 failed, 0 skipped** (Domain 381, Application 270, API 132, Architecture 12).
+- Latest committed work: `41a4cc4 Harden authentication and authorization lifecycle` on `demo/local-demo-build`.
+- Current uncommitted changes extend the SMTP test sink and API integration tests for expired confirmation/reset links, safe repeated confirmation, replayed reset-token rejection, and simulated password-reset email delivery failure. `IMPLEMENTATION_PROGRESS.md` and `IMPLEMENTATION_ROADMAP.md` were updated for these results.
+- Latest complete backend verification: `dotnet test SLFM.sln --no-restore` — **797 passed, 0 failed, 0 skipped** (Domain 381, Application 270, API 134, Architecture 12).
 - `git diff --check` passed. CRLF normalization warnings may appear; they are not whitespace errors.
 - Frontend was not changed in the current batch. Earlier verification documented 79 frontend tests and a production build passing.
 
 ## Next actions, in order
 
-1. Check `git status`, `git diff --check`, and the latest commit. If the current batch has not yet been committed/pushed, commit it with a concise security-focused message and push `demo/local-demo-build` to `origin`. The user authorized this in chat. If an automatic approval/review system blocks the action, report the exact block; do not attempt to bypass it.
-2. Re-read `IMPLEMENTATION_ROADMAP.md` and `AUTHORIZATION_MATRIX.md`. Continue P1 by comparing all sensitive controller routes with the role matrix and adding targeted negative authorization and object-ownership tests where a gap is evidenced. Keep changes focused and run the affected tests, followed by the full backend suite.
-3. Complete auth lifecycle tests for expired/reused confirmation and reset links, resend behavior, and delivery failure handling. Keep the current email-verification requirement. Provider delivery itself still requires real SMTP configuration and cannot be certified with the test email sink.
+1. Check `git status` and `git diff --check`. The email lifecycle test/docs changes above are currently uncommitted; commit/push them only if the user requests it in that session.
+2. Re-read `IMPLEMENTATION_ROADMAP.md` and `AUTHORIZATION_MATRIX.md`. Continue P1 by comparing sensitive controller routes with the role matrix and adding targeted negative authorization and object-ownership tests where a gap is evidenced. Keep changes focused and run affected tests, followed by the full backend suite.
+3. Review whether login-triggered confirmation reminders and authenticated email-change requests need additional resend throttling. Keep the current email-verification requirement. Provider delivery itself still requires real SMTP configuration and cannot be certified with the test email sink.
 4. Review financial state transitions: transaction boundaries, retry/idempotency, and failure audit coverage. Payments remain mock/demo only until a provider and signed webhook flow are selected and implemented.
 5. Continue P3 only after the product rules are clear: quotation/pricing acceptance, pickup scheduling, delivery instructions, proof of delivery, delivery exceptions/retries, and claim evidence/history.
 6. Continue P4 with pagination limits, concurrency conflict handling, and performance measurement for the persisted-user lookup on each authenticated request. Do not weaken immediate account/role revocation without an equivalent invalidation design.

@@ -33,8 +33,13 @@ public sealed class ApiFactory : WebApplicationFactory<API.Program>
     public const string AdminPassword = "Passw0rd!";
     private readonly HashSet<string> _seededUserEmails = new(StringComparer.OrdinalIgnoreCase);
     private readonly bool _useEmailTestSink;
+    private readonly TimeSpan? _identityTokenLifespan;
 
-    public ApiFactory(bool useEmailTestSink = false) => _useEmailTestSink = useEmailTestSink;
+    public ApiFactory(bool useEmailTestSink = false, TimeSpan? identityTokenLifespan = null)
+    {
+        _useEmailTestSink = useEmailTestSink;
+        _identityTokenLifespan = identityTokenLifespan;
+    }
 
     // Program reads Jwt:SecretKey eagerly (fail-fast) before WebApplicationFactory
     // applies ConfigureAppConfiguration. An environment variable is visible to
@@ -79,6 +84,12 @@ public sealed class ApiFactory : WebApplicationFactory<API.Program>
 
         builder.ConfigureTestServices(services =>
         {
+            if (_identityTokenLifespan is { } tokenLifespan)
+            {
+                services.Configure<DataProtectionTokenProviderOptions>(options =>
+                    options.TokenLifespan = tokenLifespan);
+            }
+
             // Identity confirmation/reset tokens need a key ring. Use an
             // isolated ephemeral provider instead of writing under the
             // developer profile, which may be unavailable in CI/sandboxed runs.

@@ -1,12 +1,13 @@
 # Implementation Progress
 
-Updated: 12 December 2026
+Updated: 13 December 2026
 
 ## Completed in this work session
 
 - API integration test host now disables application Development/demo seeding, removing test data contamination.
 - Added customer ownership integration tests covering shipments, claims, issued/draft invoices, and related payments.
 - Verified full backend solution test suite after the latest lockout coverage: **795 passed, 0 failed, 0 skipped** (Domain 381, Application 270, Architecture 12, API 132).
+- Reverified the full backend suite after adding email-link lifecycle and delivery-failure coverage: **797 passed, 0 failed, 0 skipped** (Domain 381, Application 270, Architecture 12, API 134).
 - Added an API integration test proving five bad passwords lock the customer account, correct credentials remain blocked while locked, Admin unlock restores access, and correct login succeeds afterward. The focused test passed.
 - Audited role enum, staff/customer route boundaries, shipment/claims/invoice/payment flows, and payment gateway registration.
 - Wrote `PRODUCT_AUDIT.md`, `IMPLEMENTATION_ROADMAP.md`, and `ARCHITECTURAL_DECISIONS.md`.
@@ -16,6 +17,7 @@ Updated: 12 December 2026
 - Added API-level regression coverage that rejects assigning the reserved SuperAdmin role.
 - Closed a role-management gap: `SuperAdmin` could not be assigned but could previously be demoted. The domain now blocks changing that account's role, and the application handler reserves Admin role assignment and Admin-account role changes for a persisted SuperAdmin actor. Denied attempts are audited.
 - Added an isolated email sink to test the SMTP-mode account path: unconfirmed login is blocked, confirmation link activates the account, password-reset link changes the password, old refresh tokens are revoked, and known/unknown forgot-password responses are identical.
+- Added email token lifecycle coverage: expired confirmation/reset links and replayed password-reset links are rejected; repeating a successful confirmation is safely idempotent. Simulated reset-email delivery failures still return the generic anti-enumeration response and are written to audit logs.
 - Disabled build-time Google Fonts inlining so Angular production builds do not fail when the build environment cannot reach Google; `npm run build` now succeeds offline.
 - Frontend unit tests: **79 passed, 0 failed** (17 files), after repairing a stale AuthService mock and adding a customer shipment-action visibility check.
 - Started the broader role matrix: Dispatcher can use operations but cannot access user administration, payments, invoice payment, or claim approval; Customer denial tests now include inventory, warehouses, shifts, and AI routes.
@@ -35,12 +37,13 @@ Updated: 12 December 2026
 - Admin account lifecycle restrictions and Dispatcher route boundaries: covered by API integration tests.
 - Role/status changes invalidate old JWTs immediately; concurrent refresh and financial decision audit coverage are included in the full suite.
 - Failed-login lockout and administrative recovery are now covered end-to-end; latest full suite passes **795/795**.
+- Email token expiry/reuse and password-reset delivery-failure handling are covered end-to-end; latest full suite passes **797/797**.
 - Authorization matrix: first pass documented and representative Customer/Dispatcher/Admin boundaries tested; remaining actions and object ownership are still in the roadmap.
-- Application-level email verification and password recovery: covered via the test sink. Actual SMTP provider delivery and production URL/key configuration: still need environment-level verification.
+- Application-level email verification and password recovery: covered via the test sink, including expiration, reset-token replay rejection, and simulated delivery failure audit. Actual SMTP provider delivery, resend throttling policy, and production URL/key configuration still need review or environment-level verification.
 - Payment provider: mock implementation; demo only.
 - Deployment runtime/operations: not revalidated in this work session.
 - Frontend production build: passed with the offline-safe fonts setting; actual runtime Google Fonts availability remains browser/network dependent, with system font fallbacks configured.
 
 ## Next action
 
-Complete remaining sensitive route/object-ownership tests and test delivery failure/expired email links. Verify real SMTP delivery, strong JWT secrets, and persistent Data Protection keys in deployment. Measure the per-request account lookup added for immediate token role/status revocation and consider a distributed invalidation cache if traffic warrants it.
+Continue the remaining sensitive route/object-ownership tests and review resend throttling. Verify real SMTP delivery, strong JWT secrets, and persistent Data Protection keys in deployment. Measure the per-request account lookup added for immediate token role/status revocation and consider a distributed invalidation cache if traffic warrants it.

@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Application.Features.Users;
 using FluentAssertions;
 using Infrastructure.Identity;
 using Infrastructure.Persistence.Data;
@@ -87,6 +88,13 @@ public class ApiIntegrationTests
         confirmation.StatusCode.Should().Be(HttpStatusCode.OK,
             await confirmation.Content.ReadAsStringAsync());
 
+        var replayedConfirmation = await client.GetAsync(
+            "/api/authentication/confirm-email" +
+            $"?userId={Uri.EscapeDataString(query["userId"].ToString())}" +
+            $"&token={Uri.EscapeDataString(query["token"].ToString())}");
+        replayedConfirmation.StatusCode.Should().Be(HttpStatusCode.OK,
+            "confirming an already-confirmed account should be safely idempotent");
+
         var login = await client.PostAsJsonAsync("/api/authentication/login", new
         {
             email = "mail.customer@slfms.test", password = "CustomerPass4!",
@@ -124,6 +132,16 @@ public class ApiIntegrationTests
         reset.StatusCode.Should().Be(HttpStatusCode.OK,
             await reset.Content.ReadAsStringAsync());
 
+        var replayedReset = await client.PostAsJsonAsync("/api/authentication/reset-password", new
+        {
+            userId = Guid.Parse(resetQuery["userId"].ToString()),
+            token = resetQuery["token"].ToString(),
+            newPassword = "CustomerPass6!",
+            twoFactorCode = (string?)null,
+        });
+        replayedReset.IsSuccessStatusCode.Should().BeFalse(
+            "a password-reset token must be invalidated after a successful reset");
+
         (await client.GetAsync("/api/profile")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
         var oldRefresh = await factory.CreateClient().PostAsJsonAsync(
@@ -136,6 +154,97 @@ public class ApiIntegrationTests
         });
         newPasswordLogin.StatusCode.Should().Be(HttpStatusCode.OK,
             await newPasswordLogin.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Expired_email_confirmation_and_password_reset_links_are_rejected()
+    {
+        await using var factory = new ApiFactory(
+            useEmailTestSink: true,
+            identityTokenLifespan: TimeSpan.FromSeconds(1));
+        var client = factory.CreateClient();
+        var registration = await client.PostAsJsonAsync("/api/authentication/register", new
+        {
+            email = "expired.links@slfms.test", username = "expiredlinks",
+            password = "CustomerPass8!", firstName = "Expired", lastName = "Links",
+        });
+        registration.StatusCode.Should().Be(HttpStatusCode.OK,
+            await registration.Content.ReadAsStringAsync());
+
+        var emailSink = factory.Services.GetRequiredService<EmailTestSink>();
+        var confirmationQuery = QueryHelpers.ParseQuery(new Uri(emailSink.ConfirmationLink!).Query);
+        var confirmation = await client.GetAsync(
+            "/api/authentication/confirm-email" +
+            $"?userId={Uri.EscapeDataString(confirmationQuery["userId"].ToString())}" +
+            $"&token={Uri.EscapeDataString(confirmationQuery["token"].ToString())}");
+        confirmation.StatusCode.Should().Be(HttpStatusCode.OK,
+            await confirmation.Content.ReadAsStringAsync());
+
+        var forgotPassword = await client.PostAsJsonAsync("/api/authentication/forgot-password", new
+        {
+            email = "expired.links@slfms.test",
+        });
+        forgotPassword.StatusCode.Should().Be(HttpStatusCode.OK);
+        var resetQuery = QueryHelpers.ParseQuery(new Uri(emailSink.PasswordResetLink!).Query);
+
+        await Task.Delay(TimeSpan.FromSeconds(2));
+
+        var expiredConfirmation = await client.GetAsync(
+            "/api/authentication/confirm-email" +
+            $"?userId={Uri.EscapeDataString(confirmationQuery["userId"].ToString())}" +
+            $"&token={Uri.EscapeDataString(confirmationQuery["token"].ToString())}");
+        expiredConfirmation.IsSuccessStatusCode.Should().BeFalse();
+
+        var expiredReset = await client.PostAsJsonAsync("/api/authentication/reset-password", new
+        {
+            userId = Guid.Parse(resetQuery["userId"].ToString()),
+            token = resetQuery["token"].ToString(),
+            newPassword = "CustomerPass9!",
+            twoFactorCode = (string?)null,
+        });
+        expiredReset.IsSuccessStatusCode.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Password_reset_email_delivery_failure_keeps_generic_response_and_is_audited()
+    {
+        await using var factory = new ApiFactory(useEmailTestSink: true);
+        var client = factory.CreateClient();
+        var registration = await client.PostAsJsonAsync("/api/authentication/register", new
+        {
+            email = "mail.failure@slfms.test", username = "mailfailure",
+            password = "CustomerPass10!", firstName = "Mail", lastName = "Failure",
+        });
+        registration.StatusCode.Should().Be(HttpStatusCode.OK,
+            await registration.Content.ReadAsStringAsync());
+
+        var emailSink = factory.Services.GetRequiredService<EmailTestSink>();
+        var confirmationQuery = QueryHelpers.ParseQuery(new Uri(emailSink.ConfirmationLink!).Query);
+        var confirmation = await client.GetAsync(
+            "/api/authentication/confirm-email" +
+            $"?userId={Uri.EscapeDataString(confirmationQuery["userId"].ToString())}" +
+            $"&token={Uri.EscapeDataString(confirmationQuery["token"].ToString())}");
+        confirmation.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        emailSink.FailPasswordResetDelivery = true;
+        var knownAccount = await client.PostAsJsonAsync("/api/authentication/forgot-password", new
+        {
+            email = "mail.failure@slfms.test",
+        });
+        var unknownAccount = await client.PostAsJsonAsync("/api/authentication/forgot-password", new
+        {
+            email = "unknown.mail.failure@slfms.test",
+        });
+        knownAccount.StatusCode.Should().Be(HttpStatusCode.OK);
+        unknownAccount.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await knownAccount.Content.ReadAsStringAsync())
+            .Should().Be(await unknownAccount.Content.ReadAsStringAsync());
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.AuditLogs.Should().Contain(entry => entry.Action == AuditActions.UserForgotPassword
+            && !entry.Succeeded
+            && entry.FailureReason == "Simulated email delivery failure.");
     }
 
     [Fact]
