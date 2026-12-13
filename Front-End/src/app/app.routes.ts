@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard, roleGuard } from './core/guards/auth.guard';
+import { authGuard, customerPortalGuard, guestGuard, roleGuard } from './core/guards/auth.guard';
 import { AppShellComponent } from './shared/components/app-shell.component';
 
 // Every leaf route carries a `title`, so the browser tab reflects the current
@@ -52,6 +52,7 @@ export const routes: Routes = [
     path: '',
     component: AppShellComponent,
     canActivate: [authGuard],
+    canActivateChild: [customerPortalGuard],
     children: [
       {
         path: 'dashboard',

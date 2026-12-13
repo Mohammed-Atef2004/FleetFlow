@@ -13,7 +13,19 @@ public sealed class SeedSettings
 
     public SuperAdminSeedSettings SuperAdmin { get; set; } = new();
 
+    public DemoUserSeedSettings DemoCustomer { get; set; } = new();
+    public DemoUserSeedSettings DemoDispatcher { get; set; } = new();
+
     public DemoDataSeedSettings DemoData { get; set; } = new();
+}
+
+public sealed class DemoUserSeedSettings
+{
+    public string Email { get; set; } = string.Empty;
+    public string Username { get; set; } = string.Empty;
+    public string Password { get; set; } = string.Empty;
+    public string FirstName { get; set; } = string.Empty;
+    public string LastName { get; set; } = string.Empty;
 }
 
 public sealed class SuperAdminSeedSettings

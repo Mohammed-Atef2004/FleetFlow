@@ -34,7 +34,7 @@ import { ModalDirective } from '../../shared/directives/modal.directive';
     <div class="page-header">
       <div>
         <h1>Shipments</h1>
-        <p>Create, dispatch, track packages, and manage delivery lifecycles.</p>
+        <p>{{ auth.userRole() === 'Customer' ? 'Create and track your shipments.' : 'Create, dispatch, track packages, and manage delivery lifecycles.' }}</p>
       </div>
       <div class="header-actions">
         <button type="button" class="btn btn-secondary" (click)="load()" [disabled]="loading()">
@@ -148,10 +148,7 @@ import { ModalDirective } from '../../shared/directives/modal.directive';
           <form (ngSubmit)="createShipment()">
             <div class="modal-body">
               <div class="form-grid">
-                <div class="form-field">
-                  <label>Tracking Number</label>
-                  <input name="trackingNumber" required [(ngModel)]="form.trackingNumber" class="mono" />
-                </div>
+                @if (auth.userRole() !== 'Customer') {
                 <div class="form-field">
                   <label>Priority</label>
                   <select name="priority" [(ngModel)]="form.priority">
@@ -165,6 +162,7 @@ import { ModalDirective } from '../../shared/directives/modal.directive';
                   <label>Sender ID</label>
                   <input name="senderId" required [(ngModel)]="form.senderId" class="mono" />
                 </div>
+                }
                 <div class="form-field">
                   <label>Recipient Name</label>
                   <input name="recipientName" [(ngModel)]="form.recipientName" />
@@ -173,6 +171,34 @@ import { ModalDirective } from '../../shared/directives/modal.directive';
                   <label>Recipient Phone</label>
                   <input name="recipientPhone" [(ngModel)]="form.recipientPhone" />
                 </div>
+                @if (auth.userRole() === 'Customer') {
+                  <div class="form-field full"><strong>Pickup address</strong></div>
+                  <div class="form-field full">
+                    <label>Pickup Street</label>
+                    <input name="pickupStreet" required [(ngModel)]="form.pickupStreet" />
+                  </div>
+                  <div class="form-field full">
+                    <label>Apartment / Unit (optional)</label>
+                    <input name="pickupApartmentUnit" [(ngModel)]="form.pickupApartmentUnit" />
+                  </div>
+                  <div class="form-field">
+                    <label>Pickup City</label>
+                    <input name="pickupCity" required [(ngModel)]="form.pickupCity" />
+                  </div>
+                  <div class="form-field">
+                    <label>Pickup State / Province</label>
+                    <input name="pickupState" required [(ngModel)]="form.pickupState" />
+                  </div>
+                  <div class="form-field">
+                    <label>Pickup Zip Code</label>
+                    <input name="pickupZipCode" required [(ngModel)]="form.pickupZipCode" />
+                  </div>
+                  <div class="form-field">
+                    <label>Pickup Country</label>
+                    <input name="pickupCountry" required [(ngModel)]="form.pickupCountry" />
+                  </div>
+                }
+                <div class="form-field full"><strong>Delivery address</strong></div>
                 <div class="form-field full">
                   <label>Street Address</label>
                   <input name="street" required [(ngModel)]="form.street" />
@@ -217,7 +243,7 @@ import { ModalDirective } from '../../shared/directives/modal.directive';
 })
 export class ShipmentsListComponent implements OnInit {
   private readonly api = inject(ShipmentsService);
-  private readonly auth = inject(AuthService);
+  readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
 
@@ -302,7 +328,7 @@ export class ShipmentsListComponent implements OnInit {
       next: (id) => {
         this.submitting.set(false);
         this.showCreate.set(false);
-        this.toast.success('Shipment created', `Tracking ${this.form.trackingNumber}`);
+        this.toast.success('Shipment created', 'Your shipment is ready to manage.');
         this.router.navigate(['/shipments', id]);
       },
       error: (err) => {
@@ -313,7 +339,6 @@ export class ShipmentsListComponent implements OnInit {
   }
 
   private blankForm() {
-    const rand = Math.floor(100000 + Math.random() * 900000);
     return {
       senderId: this.auth.session()?.userId || 'sender-001',
       street: '',
@@ -322,11 +347,17 @@ export class ShipmentsListComponent implements OnInit {
       zipCode: '',
       country: 'Egypt',
       apartmentUnit: '',
-      trackingNumber: `SLF-${rand}`,
+      trackingNumber: '',
       priority: ShipmentPriority.Standard,
       recipientName: '',
       recipientPhone: '',
-      specialInstructions: ''
+      specialInstructions: '',
+      pickupStreet: '',
+      pickupCity: '',
+      pickupState: '',
+      pickupZipCode: '',
+      pickupCountry: 'Egypt',
+      pickupApartmentUnit: ''
     };
   }
 }

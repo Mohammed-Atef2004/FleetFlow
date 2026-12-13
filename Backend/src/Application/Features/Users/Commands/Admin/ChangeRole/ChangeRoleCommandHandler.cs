@@ -1,4 +1,5 @@
-﻿using Application.Features.Users.Services;
+using Application.Features.Users.Authorization;
+using Application.Features.Users.Services;
 using Domain.Users;
 using Domain.Users.Errors;
 
@@ -22,8 +23,19 @@ namespace Application.Features.Users.Commands.Admin.ChangeRole
 
         public async Task<Result> Handle(ChangeRoleCommand command, CancellationToken ct)
         {
+            var actor = await _users.GetByIdAsync(command.ActorId, ct);
+            if (actor is null)
+                return Result.Failure(UserErrors.NotFound);
+
             var user = await _users.GetByIdAsync(command.TargetUserId, ct);
             if (user is null) return Result.Failure(UserErrors.NotFound);
+
+            // The persisted actor/target roles are authoritative so a stale
+            // Admin token cannot perform a privileged role change.
+            var accessResult = await UserAdministrationPolicy.EnsureCanChangeRoleAsync(
+                actor, user, command.NewRole, _audit, AuditActions.UserChangeRole, ct);
+            if (accessResult.IsFailure)
+                return accessResult;
 
             // Validate the domain transition first: a rejected change must not
             // touch the identity role store at all.

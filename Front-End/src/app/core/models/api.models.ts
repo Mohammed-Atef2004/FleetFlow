@@ -356,6 +356,7 @@ export interface ShipmentDetailsDto {
   recipientPhone?: string | null;
   destinationCity: string;
   destinationAddress: string;
+  pickupAddress?: string | null;
   carrierName?: string | null;
   estimatedDeliveryDate?: string | null;
   totalPackages: number;
@@ -388,6 +389,12 @@ export interface CreateShipmentRequest {
   recipientName?: string | null;
   recipientPhone?: string | null;
   specialInstructions?: string | null;
+  pickupStreet?: string | null;
+  pickupCity?: string | null;
+  pickupState?: string | null;
+  pickupZipCode?: string | null;
+  pickupCountry?: string | null;
+  pickupApartmentUnit?: string | null;
 }
 
 export interface AddPackageRequest {
@@ -473,6 +480,7 @@ export interface InvoiceDto {
   status: InvoiceStatus | string;
   totalPrice: number;
   itemCount: number;
+  shipmentId?: string | null;
 }
 
 export interface InvoiceItemDto {
@@ -486,6 +494,7 @@ export interface InvoiceDetailsDto {
   id: StronglyTypedId;
   status: InvoiceStatus | string;
   totalPrice: number;
+  shipmentId?: string | null;
   items: InvoiceItemDto[];
 }
 

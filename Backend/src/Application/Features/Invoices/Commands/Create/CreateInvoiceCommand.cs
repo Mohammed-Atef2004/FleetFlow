@@ -2,5 +2,5 @@
 
 namespace Application.Features.Invoices.Commands.Create
 {
-    public record CreateInvoiceCommand():IRequest<Result<InvoiceId>>;
+    public record CreateInvoiceCommand(Guid? ShipmentId = null):IRequest<Result<InvoiceId>>;
 }

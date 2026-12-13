@@ -11,9 +11,13 @@ using Application.Features.Shipment.Commands.UpdateDeliveryAddress;
 using Application.Features.Shipment.Queries.GetAll;
 using Application.Features.Shipment.Queries.GetById;
 using Application.Features.Shipment.Queries.GetPackages;
+using API.Security;
 using Domain.Shipments.Enums;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
+using System.Security.Cryptography;
 
 namespace API.Controllers;
 
@@ -25,8 +29,12 @@ namespace API.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/shipments")]
+[Authorize(Roles = "Customer,Dispatcher,Admin,SuperAdmin")]
+[ServiceFilter(typeof(ShipmentOwnershipFilter))]
 public sealed class ShipmentsController : ApiController
 {
+    private Guid CurrentUserId => Guid.Parse(User.FindFirstValue("domain_user_id")!);
+
     public ShipmentsController(ISender sender) : base(sender)
     {
     }
@@ -39,7 +47,11 @@ public sealed class ShipmentsController : ApiController
         CancellationToken ct = default)
     {
         var result = await _sender.Send(
-            new GetAllShipmentsQuery(status, pageNumber, pageSize), ct);
+            new GetAllShipmentsQuery(
+                status,
+                pageNumber,
+                pageSize,
+                User.IsInRole("Customer") ? CurrentUserId : null), ct);
         return result.IsSuccess ? Ok(result.Value) : HandleFailure(result);
     }
 
@@ -62,7 +74,16 @@ public sealed class ShipmentsController : ApiController
         [FromBody] CreateShipmentCommand command,
         CancellationToken ct)
     {
-        var result = await _sender.Send(command, ct);
+        var isCustomer = User.IsInRole("Customer");
+        var userId = CurrentUserId;
+        var safeCommand = command with
+        {
+            SenderId = isCustomer ? userId.ToString() : command.SenderId,
+            OwnerUserId = isCustomer ? userId : null,
+            Priority = isCustomer ? ShipmentPriority.Standard : command.Priority,
+            TrackingNumber = $"SLF-{RandomNumberGenerator.GetHexString(24)}"
+        };
+        var result = await _sender.Send(safeCommand, ct);
 
         if (result.IsFailure)
             return HandleFailure(result);
@@ -100,6 +121,7 @@ public sealed class ShipmentsController : ApiController
     }
 
     [HttpPost("{shipmentId:guid}/assign-carrier")]
+    [Authorize(Roles = "Dispatcher,Admin,SuperAdmin")]
     public async Task<IActionResult> AssignCarrier(
         Guid shipmentId,
         [FromBody] AssignCarrierRequest request,
@@ -113,6 +135,7 @@ public sealed class ShipmentsController : ApiController
     }
 
     [HttpPost("{shipmentId:guid}/dispatch")]
+    [Authorize(Roles = "Dispatcher,Admin,SuperAdmin")]
     public async Task<IActionResult> Dispatch(Guid shipmentId, CancellationToken ct)
     {
         var result = await _sender.Send(new DispatchCommand(shipmentId), ct);
@@ -120,6 +143,7 @@ public sealed class ShipmentsController : ApiController
     }
 
     [HttpPost("{shipmentId:guid}/deliver")]
+    [Authorize(Roles = "Dispatcher,Admin,SuperAdmin")]
     public async Task<IActionResult> MarkDelivered(
         Guid shipmentId,
         [FromBody] MarkDeliveredRequest request,
@@ -133,6 +157,7 @@ public sealed class ShipmentsController : ApiController
     }
 
     [HttpPost("{shipmentId:guid}/delivery-failed")]
+    [Authorize(Roles = "Dispatcher,Admin,SuperAdmin")]
     public async Task<IActionResult> MarkDeliveryFailed(
         Guid shipmentId,
         [FromBody] MarkDeliveryFailedRequest request,
@@ -150,7 +175,10 @@ public sealed class ShipmentsController : ApiController
         [FromBody] CancelShipmentRequest request,
         CancellationToken ct)
     {
-        var command = new CancelShipmentCommand(shipmentId, request.Reason, request.CancelledBy);
+        var cancelledBy = User.IsInRole("Customer")
+            ? CurrentUserId.ToString()
+            : request.CancelledBy;
+        var command = new CancelShipmentCommand(shipmentId, request.Reason, cancelledBy);
 
         var result = await _sender.Send(command, ct);
         return result.IsSuccess ? Ok() : HandleFailure(result);
@@ -176,6 +204,7 @@ public sealed class ShipmentsController : ApiController
     }
 
     [HttpPost("{shipmentId:guid}/route-points")]
+    [Authorize(Roles = "Dispatcher,Admin,SuperAdmin")]
     public async Task<IActionResult> AddRoutePoint(
         Guid shipmentId,
         [FromBody] AddRoutePointRequest request,

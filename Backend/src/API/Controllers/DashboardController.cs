@@ -1,5 +1,6 @@
 using Application.Features.Dashboard.Queries.GetSummary;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
@@ -9,6 +10,7 @@ namespace API.Controllers;
 /// the resource controllers because the payload spans several bounded contexts.
 /// </summary>
 [ApiController]
+[Authorize(Roles = "Dispatcher,Admin,SuperAdmin")]
 [Route("api/dashboard")]
 public sealed class DashboardController : ApiController
 {

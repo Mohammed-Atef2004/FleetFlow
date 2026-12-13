@@ -21,6 +21,8 @@ public class ShipmentDetailsDto
 
     public string DestinationAddress { get; set; } = default!;
 
+    public string? PickupAddress { get; set; }
+
     public string? CarrierName { get; set; }
 
     public DateTime? EstimatedDeliveryDate { get; set; }

@@ -20,6 +20,8 @@ public sealed class Invoice : AggregateRoot<InvoiceId>
     private readonly List<InvoiceItem> _items = new();
 
     public IReadOnlyCollection<InvoiceItem> Items => _items.AsReadOnly();
+    public Guid? ShipmentId { get; private set; }
+    public Guid? CustomerId { get; private set; }
 
     public decimal TotalPrice => _items.Sum(item => item.LineTotal);
 
@@ -27,15 +29,17 @@ public sealed class Invoice : AggregateRoot<InvoiceId>
 
     private Invoice() { } // EF Core
 
-    private Invoice(InvoiceId id) : base(id)
+    private Invoice(InvoiceId id, Guid? shipmentId = null, Guid? customerId = null) : base(id)
     {
+        ShipmentId = shipmentId;
+        CustomerId = customerId;
         Status = InvoiceStatus.Draft;
         CreatedAt = DateTime.UtcNow;
     }
 
-    public static Result<Invoice> Create()
+    public static Result<Invoice> Create(Guid? shipmentId = null, Guid? customerId = null)
     {
-        var invoice = new Invoice(InvoiceId.New());
+        var invoice = new Invoice(InvoiceId.New(), shipmentId, customerId);
 
         invoice.AddDomainEvent(new InvoiceCreatedEvent(invoice.Id, invoice.TotalPrice));
 

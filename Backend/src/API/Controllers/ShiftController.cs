@@ -8,6 +8,7 @@ using Application.Features.Shift.Queries.GetAll;
 using Application.Features.Shift.Queries.GetById;
 using Domain.Shifts.Enums;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
@@ -18,6 +19,7 @@ namespace API.Controllers;
 /// the route, which the model binder cannot construct.
 /// </summary>
 [ApiController]
+[Authorize(Roles = "Dispatcher,Admin,SuperAdmin")]
 [Route("api/shifts")]
 public sealed class ShiftsController : ApiController
 {

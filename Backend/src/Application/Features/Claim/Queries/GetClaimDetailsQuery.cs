@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Application.Features.Claims.Queries.GetClaimDetails;
 
-public record GetClaimDetailsQuery(Guid ClaimId) : IRequest<Result<ClaimDto>>;
+public record GetClaimDetailsQuery(Guid ClaimId, Guid? CustomerId = null) : IRequest<Result<ClaimDto>>;
 
 public sealed class GetClaimDetailsQueryHandler
     : IRequestHandler<GetClaimDetailsQuery, Result<ClaimDto>>
@@ -22,8 +22,11 @@ public sealed class GetClaimDetailsQueryHandler
         GetClaimDetailsQuery request,
         CancellationToken cancellationToken)
     {
-        var claim = await _claimRepository.EntityQuery
-            .FirstOrDefaultAsync(x => x.Id == new ClaimId(request.ClaimId), cancellationToken);
+        var query = _claimRepository.EntityQuery
+            .Where(x => x.Id == new ClaimId(request.ClaimId));
+        if (request.CustomerId is { } customerId)
+            query = query.Where(x => x.CustomerId == customerId);
+        var claim = await query.FirstOrDefaultAsync(cancellationToken);
 
         if (claim is null)
             return Result<ClaimDto>.Failure(ClaimErrors.NotFound);

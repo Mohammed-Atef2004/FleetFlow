@@ -35,6 +35,23 @@ public sealed class CreateShipmentCommandHandler : IRequestHandler<CreateShipmen
         if (addressResult.IsFailure)
             return Result<Guid>.Failure(addressResult.Error);
 
+        DeliveryAddress? pickupAddress = null;
+        if (request.OwnerUserId is not null)
+        {
+            var pickupResult = DeliveryAddress.Create(
+                request.PickupStreet ?? string.Empty,
+                request.PickupCity ?? string.Empty,
+                request.PickupState ?? string.Empty,
+                request.PickupZipCode ?? string.Empty,
+                request.PickupCountry ?? string.Empty,
+                request.PickupApartmentUnit);
+
+            if (pickupResult.IsFailure)
+                return Result<Guid>.Failure(pickupResult.Error);
+
+            pickupAddress = pickupResult.Value;
+        }
+
         var trackingNumber = (request.TrackingNumber ?? string.Empty).Trim();
         if (string.IsNullOrWhiteSpace(trackingNumber))
             return Result<Guid>.Failure(ShipmentErrors.EmptyTrackingNumber);
@@ -51,7 +68,9 @@ public sealed class CreateShipmentCommandHandler : IRequestHandler<CreateShipmen
             request.Priority,
             request.RecipientName,
             request.RecipientPhone,
-            request.SpecialInstructions);
+            request.SpecialInstructions,
+            request.OwnerUserId,
+            pickupAddress);
 
         if (shipmentResult.IsFailure)
             return Result<Guid>.Failure(shipmentResult.Error);

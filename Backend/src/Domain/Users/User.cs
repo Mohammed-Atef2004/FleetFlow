@@ -209,6 +209,10 @@ public sealed class User : AggregateRoot<Guid>
         if (availabilityResult.IsFailure)
             return availabilityResult;
 
+        // The seeded system owner is protected from demotion as well as deletion.
+        if (Role == UserRole.SuperAdmin)
+            return Result.Failure(UserErrors.CannotChangeSuperAdminRole);
+
         if (Role == newRole)
             return Result.Failure(UserErrors.RoleAlreadyAssigned);
 

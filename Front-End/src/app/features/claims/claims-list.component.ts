@@ -31,8 +31,8 @@ import { ModalDirective } from '../../shared/directives/modal.directive';
   template: `
     <div class="page-header">
       <div>
-        <h1>Insurance Claims</h1>
-        <p>Submit cargo damage/loss claims, review pending submissions, approve/reject, and disburse payouts.</p>
+        <h1>{{ auth.userRole() === 'Customer' ? 'My Insurance Claims' : 'Insurance Claims' }}</h1>
+        <p>{{ auth.userRole() === 'Customer' ? 'Submit a claim for one of your shipments and track its progress.' : 'Review pending submissions, approve or reject claims, and process payouts.' }}</p>
       </div>
       <div class="header-actions">
         <button type="button" class="btn btn-secondary" (click)="load()" [disabled]="loading()">
@@ -51,6 +51,7 @@ import { ModalDirective } from '../../shared/directives/modal.directive';
     <div class="card">
       <div class="toolbar">
         <div class="filter-pills">
+          @if (auth.userRole() !== 'Customer') {
           <button
             type="button"
             class="filter-pill"
@@ -59,6 +60,7 @@ import { ModalDirective } from '../../shared/directives/modal.directive';
           >
             Pending Queue
           </button>
+          }
           @for (st of statusOptions; track st.value) {
             <button
               type="button"
@@ -104,7 +106,7 @@ import { ModalDirective } from '../../shared/directives/modal.directive';
                   <td><app-status-badge [status]="c.status" /></td>
                   <td class="tabular">{{ c.submittedAt | date: 'mediumDate' }}</td>
                   <td style="text-align:right">
-                    <a [routerLink]="['/claims', c.id]" class="btn btn-sm btn-secondary">Review</a>
+                    <a [routerLink]="['/claims', c.id]" class="btn btn-sm btn-secondary">{{ auth.userRole() === 'Customer' ? 'View' : 'Review' }}</a>
                   </td>
                 </tr>
               }
@@ -153,10 +155,12 @@ import { ModalDirective } from '../../shared/directives/modal.directive';
                   <input name="shipId" required [(ngModel)]="claimForm.shipmentId" class="mono" placeholder="Shipment UUID" />
                 }
               </div>
+              @if (auth.userRole() !== 'Customer') {
               <div class="form-field">
                 <label>Customer ID (UUID)</label>
                 <input name="custId" required [(ngModel)]="claimForm.customerId" class="mono" />
               </div>
+              }
               <div class="form-field">
                 <label>Claim Amount</label>
                 <input name="amount" type="number" step="0.01" min="0.01" required [(ngModel)]="claimForm.amount" />
@@ -191,7 +195,7 @@ import { ModalDirective } from '../../shared/directives/modal.directive';
 export class ClaimsListComponent implements OnInit {
   private readonly api = inject(ClaimsService);
   private readonly shipmentsApi = inject(ShipmentsService);
-  private readonly auth = inject(AuthService);
+  readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
 
@@ -200,7 +204,7 @@ export class ClaimsListComponent implements OnInit {
   readonly errorMsg = signal('');
   readonly claims = signal<ClaimSummaryDto[]>([]);
   readonly shipments = signal<ShipmentListDto[]>([]);
-  readonly mode = signal<'pending' | 'status'>('pending');
+  readonly mode = signal<'pending' | 'status'>(this.auth.userRole() === 'Customer' ? 'status' : 'pending');
   readonly selectedStatus = signal<ClaimStatus>(ClaimStatus.Submitted);
   readonly showSubmit = signal(false);
   readonly page = signal(1);

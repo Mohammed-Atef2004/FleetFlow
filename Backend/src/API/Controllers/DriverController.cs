@@ -11,17 +11,19 @@ using Application.Features.Driver.Queries.GetAll;
 using Application.Features.Driver.Queries.GetById;
 using Domain.Drivers.Enums;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
 
 /// <summary>
 /// Driver endpoints. The id always comes from the route and is injected
-/// into the command — the old actions bound the whole command from the
+/// into the command â€” the old actions bound the whole command from the
 /// body while ignoring the route id, so a caller could update a driver
 /// other than the one in the URL.
 /// </summary>
 [ApiController]
+[Authorize(Roles = "Dispatcher,Admin,SuperAdmin")]
 [Route("api/drivers")]
 public sealed class DriversController : ApiController
 {

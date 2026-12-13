@@ -10,17 +10,20 @@ public record GetPaymentHistoryQuery(
     Guid? InvoiceId = null,
     string? Status = null,
     int PageNumber = 1,
-    int PageSize = 20
+    int PageSize = 20,
+    Guid? CustomerId = null
 ) : IRequest<Result<PagedResult<PaymentListItemDto>>>;
 
 public sealed class GetPaymentHistoryHandler
     : IRequestHandler<GetPaymentHistoryQuery, Result<PagedResult<PaymentListItemDto>>>
 {
     private readonly IPaymentRepository _paymentRepository;
+    private readonly Domain.Invoices.IInvoiceRepository _invoiceRepository;
 
-    public GetPaymentHistoryHandler(IPaymentRepository paymentRepository)
+    public GetPaymentHistoryHandler(IPaymentRepository paymentRepository, Domain.Invoices.IInvoiceRepository invoiceRepository)
     {
         _paymentRepository = paymentRepository;
+        _invoiceRepository = invoiceRepository;
     }
 
     public async Task<Result<PagedResult<PaymentListItemDto>>> Handle(
@@ -43,6 +46,13 @@ public sealed class GetPaymentHistoryHandler
         var page = PaginationRequest.Create(query.PageNumber, query.PageSize);
 
         var payments = _paymentRepository.Query;
+
+        if (query.CustomerId.HasValue)
+        {
+            var customerId = query.CustomerId.Value;
+            payments = payments.Where(payment => _invoiceRepository.EntityQuery.Any(invoice =>
+                invoice.Id == payment.InvoiceId && invoice.CustomerId == customerId));
+        }
 
         if (query.InvoiceId.HasValue)
         {

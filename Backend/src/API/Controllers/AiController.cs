@@ -6,6 +6,7 @@ using Application.Features.Shipment.Queries.PredictEta;
 using Application.Features.Vehicle.Queries.FuelAnomalies;
 using Application.Features.Vehicle.Queries.MaintenanceForecast;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
@@ -16,6 +17,7 @@ namespace API.Controllers;
 /// keep working (with <c>aiUsed = false</c>) when the provider is disabled.
 /// </summary>
 [ApiController]
+[Authorize(Roles = "Dispatcher,Admin,SuperAdmin")]
 [Route("api/ai")]
 public sealed class AiController : ApiController
 {

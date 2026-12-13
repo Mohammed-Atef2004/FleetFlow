@@ -24,5 +24,17 @@
         public const string UserUnlocked = "User.Unlocked";
         public const string User2FAEnabled = "User.2FAEnabled";
         public const string User2FADisabled = "User.2FADisabled";
+        public const string ClaimSubmitted = "Claim.Submitted";
+        public const string ClaimReviewStarted = "Claim.ReviewStarted";
+        public const string ClaimApproved = "Claim.Approved";
+        public const string ClaimRejected = "Claim.Rejected";
+        public const string ClaimPaymentProcessed = "Claim.PaymentProcessed";
+        public const string InvoiceCreated = "Invoice.Created";
+        public const string InvoiceItemAdded = "Invoice.ItemAdded";
+        public const string InvoiceIssued = "Invoice.Issued";
+        public const string InvoicePaid = "Invoice.Paid";
+        public const string InvoiceCancelled = "Invoice.Cancelled";
+        public const string PaymentProcessed = "Payment.Processed";
+        public const string PaymentRefunded = "Payment.Refunded";
     }
 }

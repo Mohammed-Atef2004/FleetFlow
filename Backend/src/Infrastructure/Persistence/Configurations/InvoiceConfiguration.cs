@@ -18,6 +18,8 @@ namespace Infrastructure.Persistence.Configurations
             builder.Property(i => i.Status)
                 .HasConversion<string>()
                 .IsRequired();
+            builder.HasIndex(i => i.ShipmentId);
+            builder.HasIndex(i => i.CustomerId);
 
             builder.OwnsMany(i => i.Items, item =>
             {

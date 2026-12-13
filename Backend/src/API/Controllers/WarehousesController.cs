@@ -10,10 +10,12 @@ using Application.Warehouses.UpdateAddress;
 using Domain.SharedKernel;
 using Domain.Warehouse.ValueObjects;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers
 {
+    [Authorize(Roles = "Dispatcher,Admin,SuperAdmin")]
     [Route("api/warehouses")]
     public sealed class WarehousesController : ApiController
     {

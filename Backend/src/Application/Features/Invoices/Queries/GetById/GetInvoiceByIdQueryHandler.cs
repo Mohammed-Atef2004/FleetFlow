@@ -17,7 +17,8 @@ namespace Application.Features.Invoices.Queries.GetById
         {
             // Owned invoice items are loaded with the aggregate automatically.
             var invoice = await _invoiceRepository.EntityQuery
-                .FirstOrDefaultAsync(x => x.Id == request.InvoiceId, cancellationToken);
+                .FirstOrDefaultAsync(x => x.Id == request.InvoiceId &&
+                    (!request.CustomerId.HasValue || (x.CustomerId == request.CustomerId.Value && x.Status != Domain.Invoices.Enums.InvoiceStatus.Draft)), cancellationToken);
 
             if (invoice is null)
                 return Result<GetInvoiceByIdResponse>.Failure(InvoiceErrors.NotFound);
@@ -26,6 +27,7 @@ namespace Application.Features.Invoices.Queries.GetById
                 invoice.Id.Id,
                 invoice.Status.ToString(),
                 invoice.TotalPrice,
+                invoice.ShipmentId,
                 invoice.Items
                     .Select(item => new InvoiceItemResponse(
                         item.Description,

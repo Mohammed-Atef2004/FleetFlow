@@ -38,6 +38,7 @@ public sealed class TokenService : ITokenService
 
     public string GenerateAccessToken(TokenClaims claims)
     {
+        var issuedAt = DateTime.UtcNow;
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_options.SecretKey));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
@@ -49,6 +50,7 @@ public sealed class TokenService : ITokenService
             new Claim("domain_user_id",              claims.DomainUserId.ToString()),
             new Claim(JwtRegisteredClaimNames.Email, claims.Email),
             new Claim(JwtRegisteredClaimNames.Jti,   Guid.NewGuid().ToString()),
+            new Claim("session_issued_at_ticks", issuedAt.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture)),
             new Claim("username",                    claims.Username),
             new Claim(ClaimTypes.Role,               claims.Role),
         };
@@ -57,7 +59,8 @@ public sealed class TokenService : ITokenService
             issuer: _options.Issuer,
             audience: _options.Audience,
             claims: jwtClaims,
-            expires: DateTime.UtcNow.AddMinutes(_options.AccessTokenMinutes),
+            notBefore: issuedAt,
+            expires: issuedAt.AddMinutes(_options.AccessTokenMinutes),
             signingCredentials: credentials);
 
         return new JwtSecurityTokenHandler().WriteToken(token);
@@ -130,6 +133,13 @@ public sealed class TokenService : ITokenService
         var updateResult = await _userManager.UpdateAsync(user);
         if (!updateResult.Succeeded)
         {
+            // Identity persists a concurrency stamp with the refresh-token
+            // digest. If two requests race with the same token, only the first
+            // can rotate it; the loser must re-authenticate rather than get a
+            // server error (or mint a second usable token).
+            if (updateResult.Errors.Any(error => error.Code == "ConcurrencyFailure"))
+                return null;
+
             throw new InvalidOperationException(
                 "Failed to persist the rotated refresh token: " +
                 string.Join(" | ", updateResult.Errors.Select(e => e.Description)));

@@ -21,6 +21,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Text;
 using System.Text.Json;
 using System.Threading.RateLimiting;
+using System.Security.Cryptography;
 using API.Middlewares;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 
@@ -52,6 +53,7 @@ namespace API
                     // results and the global exception handler.
                     options.InvalidModelStateResponseFactory = ModelValidationProblem.Create;
                 });
+            builder.Services.AddScoped<ShipmentOwnershipFilter>();
             builder.Services.AddEndpointsApiExplorer();
             builder.Services.AddHttpContextAccessor();
             builder.Services.AddMemoryCache();
@@ -155,11 +157,16 @@ namespace API
             // ==========================
             builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
             {
-                options.Password.RequireDigit = true;
-                options.Password.RequireLowercase = true;
-                options.Password.RequireUppercase = true;
+                // Prefer passphrase length over arbitrary character-class rules.
+                // Local testers can use an 8-character password; production
+                // defaults to the current NIST single-factor minimum.
+                options.Password.RequireDigit = false;
+                options.Password.RequireLowercase = false;
+                options.Password.RequireUppercase = false;
                 options.Password.RequireNonAlphanumeric = false;
-                options.Password.RequiredLength = 6;
+                options.Password.RequiredLength = builder.Configuration.GetValue(
+                    "Identity:Password:RequiredLength",
+                    builder.Environment.IsDevelopment() ? 8 : 15);
                 options.User.RequireUniqueEmail = true;
             })
             .AddEntityFrameworkStores<AppDbContext>()
@@ -196,6 +203,16 @@ namespace API
             var jwtSection = builder.Configuration.GetSection(JwtOptions.SectionName);
             var jwtOptions = jwtSection.Get<JwtOptions>();
 
+            // Generate a process-local key only for local development so a
+            // tester can start the API without configuring User Secrets.
+            if (builder.Environment.IsDevelopment() &&
+                string.IsNullOrWhiteSpace(jwtOptions?.SecretKey))
+            {
+                builder.Configuration["Jwt:SecretKey"] =
+                    Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+                jwtOptions = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>();
+            }
+
             // Fail fast with an actionable message. Without a signing key the
             // JwtBearer handler throws an opaque ArgumentNullException on the
             // first authenticated request instead of at startup.
@@ -211,6 +228,19 @@ namespace API
             {
                 throw new InvalidOperationException(
                     "'Jwt:SecretKey' must be at least 32 characters: HS256 needs a 256-bit key.");
+            }
+
+            if (string.IsNullOrWhiteSpace(jwtOptions.Issuer) ||
+                string.IsNullOrWhiteSpace(jwtOptions.Audience))
+            {
+                throw new InvalidOperationException(
+                    "Both 'Jwt:Issuer' and 'Jwt:Audience' must be configured for token validation.");
+            }
+
+            if (jwtOptions.AccessTokenMinutes <= 0 || jwtOptions.RefreshTokenDays <= 0)
+            {
+                throw new InvalidOperationException(
+                    "JWT access-token minutes and refresh-token days must both be greater than zero.");
             }
 
             builder.Services.Configure<JwtOptions>(jwtSection);
@@ -259,13 +289,21 @@ namespace API
             // ==========================
             // 6b. Rate limiting
             // ==========================
-            // Only the anonymous authentication endpoints are throttled. The
-            // partition is the client IP, so one abusive caller cannot lock
-            // other users out.
+            // Throttle authentication and public email-link attempts per IP.
+            // Email-change messages are throttled by client IP + authenticated
+            // account so one user cannot flood a mailbox with confirmation mail.
             var authPermitLimit = builder.Configuration
                 .GetValue("RateLimiting:Auth:PermitLimit", 10);
             var authWindowSeconds = builder.Configuration
                 .GetValue("RateLimiting:Auth:WindowSeconds", 60);
+            var emailVerificationPermitLimit = builder.Configuration
+                .GetValue("RateLimiting:EmailVerification:PermitLimit", 10);
+            var emailVerificationWindowSeconds = builder.Configuration
+                .GetValue("RateLimiting:EmailVerification:WindowSeconds", 60);
+            var emailChangePermitLimit = builder.Configuration
+                .GetValue("RateLimiting:EmailChange:PermitLimit", 5);
+            var emailChangeWindowSeconds = builder.Configuration
+                .GetValue("RateLimiting:EmailChange:WindowSeconds", 60);
 
             builder.Services.AddRateLimiter(options =>
             {
@@ -281,6 +319,32 @@ namespace API
                             QueueLimit = 0,
                             AutoReplenishment = true,
                         }));
+
+                options.AddPolicy(RateLimitPolicies.EmailVerification, httpContext =>
+                    RateLimitPartition.GetFixedWindowLimiter(
+                        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                        factory: _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = emailVerificationPermitLimit,
+                            Window = TimeSpan.FromSeconds(emailVerificationWindowSeconds),
+                            QueueLimit = 0,
+                            AutoReplenishment = true,
+                        }));
+
+                options.AddPolicy(RateLimitPolicies.EmailChange, httpContext =>
+                {
+                    var ipAddress = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+                    var userId = httpContext.User.FindFirst("domain_user_id")?.Value ?? "anonymous";
+                    return RateLimitPartition.GetFixedWindowLimiter(
+                        partitionKey: $"{ipAddress}:{userId}",
+                        factory: _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = emailChangePermitLimit,
+                            Window = TimeSpan.FromSeconds(emailChangeWindowSeconds),
+                            QueueLimit = 0,
+                            AutoReplenishment = true,
+                        });
+                });
             });
 
             // Authenticated by default: a new controller is protected unless it
@@ -350,9 +414,11 @@ namespace API
             app.UseHttpsRedirection();
             app.UseCors("AllowAngular");
 
-            app.UseRateLimiter();
-
             app.UseAuthentication();
+
+            // Run after authentication so account-scoped policies can use the
+            // persisted domain user ID claim from the validated access token.
+            app.UseRateLimiter();
 
             app.UseMiddleware<BlacklistMiddleware>();
 

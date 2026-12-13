@@ -26,6 +26,9 @@ public sealed class GetAllShipmentsQueryHandler
 
         var query = _shipmentRepository.EntityQuery;
 
+        if (request.OwnerUserId is { } ownerUserId)
+            query = query.Where(s => s.OwnerUserId == ownerUserId);
+
         if (request.Status is { } status)
             query = query.Where(s => s.Tracking.Status == status);
 

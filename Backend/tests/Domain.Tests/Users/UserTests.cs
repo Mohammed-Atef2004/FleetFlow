@@ -364,6 +364,18 @@ public class UserTests
     }
 
     [Fact]
+    public void ChangeRole_FromSuperAdmin_ShouldFail()
+    {
+        var user = CreateUser(role: UserRole.SuperAdmin);
+
+        var result = user.ChangeRole(UserRole.Dispatcher);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be(UserErrors.CannotChangeSuperAdminRole);
+        user.Role.Should().Be(UserRole.SuperAdmin);
+    }
+
+    [Fact]
     public void CanChangeRole_WhenValid_ShouldNotMutateState()
     {
         var user = CreateUser();

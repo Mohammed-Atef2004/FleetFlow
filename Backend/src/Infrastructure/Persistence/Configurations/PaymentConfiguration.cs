@@ -51,6 +51,7 @@ namespace Infrastructure.Persistence.Configurations
                     .HasColumnName("CardLast4Digits")
                     .HasMaxLength(4);
             });
+            builder.Navigation(p => p.Method).IsRequired();
 
             // TransactionInfo - OwnsOne because it is a value object; null while pending
             builder.OwnsOne(p => p.Transaction, tx =>

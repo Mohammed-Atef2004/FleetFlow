@@ -19,6 +19,7 @@ public sealed class ShipmentConfiguration : IEntityTypeConfiguration<Shipment>
 
         // ─── Key ─────────────────────────────────────────────────
         builder.HasKey(s => s.Id);
+        builder.HasIndex(s => s.OwnerUserId);
 
         builder.Property(s => s.Id)
             .HasConversion(id => id.Value, value => ShipmentId.From(value))
@@ -50,6 +51,17 @@ public sealed class ShipmentConfiguration : IEntityTypeConfiguration<Shipment>
             address.Property(a => a.ZipCode).HasMaxLength(20).IsRequired();
             address.Property(a => a.Country).HasMaxLength(100).IsRequired();
             address.Property(a => a.ApartmentUnit).HasMaxLength(50);
+            address.Ignore(a => a.FullAddress);
+        });
+
+        builder.OwnsOne(s => s.PickupAddress, address =>
+        {
+            address.Property(a => a.Street).HasColumnName("PickupStreet").HasMaxLength(200).IsRequired();
+            address.Property(a => a.City).HasColumnName("PickupCity").HasMaxLength(100).IsRequired();
+            address.Property(a => a.State).HasColumnName("PickupState").HasMaxLength(100).IsRequired();
+            address.Property(a => a.ZipCode).HasColumnName("PickupZipCode").HasMaxLength(20).IsRequired();
+            address.Property(a => a.Country).HasColumnName("PickupCountry").HasMaxLength(100).IsRequired();
+            address.Property(a => a.ApartmentUnit).HasColumnName("PickupApartmentUnit").HasMaxLength(50);
             address.Ignore(a => a.FullAddress);
         });
 

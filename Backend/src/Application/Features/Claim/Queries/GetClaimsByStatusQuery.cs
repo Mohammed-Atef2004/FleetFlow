@@ -8,7 +8,8 @@ namespace Application.Features.Claims.Queries.GetClaimsByStatus;
 public record GetClaimsByStatusQuery(
     ClaimStatus Status,
     int PageNumber = 1,
-    int PageSize = 20)
+    int PageSize = 20,
+    Guid? CustomerId = null)
     : IRequest<Result<PagedResult<ClaimSummaryDto>>>;
 
 public sealed class GetClaimsByStatusQueryHandler
@@ -28,8 +29,10 @@ public sealed class GetClaimsByStatusQueryHandler
         var page = PaginationRequest.Create(request.PageNumber, request.PageSize);
 
         var query = _claimRepository.EntityQuery
-            .Where(x => x.Status == request.Status)
-            .OrderBy(c => c.SubmittedAt);
+            .Where(x => x.Status == request.Status);
+        if (request.CustomerId is { } customerId)
+            query = query.Where(x => x.CustomerId == customerId);
+        query = query.OrderBy(c => c.SubmittedAt);
 
         var totalCount = await query.CountAsync(cancellationToken);
 

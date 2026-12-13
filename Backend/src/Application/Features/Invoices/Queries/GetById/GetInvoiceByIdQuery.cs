@@ -2,6 +2,6 @@
 
 namespace Application.Features.Invoices.Queries.GetById
 {
-    public sealed record GetInvoiceByIdQuery(InvoiceId InvoiceId)
+    public sealed record GetInvoiceByIdQuery(InvoiceId InvoiceId, Guid? CustomerId = null)
         : IRequest<Result<GetInvoiceByIdResponse>>;
 }

@@ -24,9 +24,12 @@ public sealed class Shipment : AggregateRoot<ShipmentId>
     public const int MaxSenderIdLength = 100;
 
     public string SenderId { get; private set; } = default!;
+    /// <summary>The registered user who owns this shipment; null for legacy seeded records.</summary>
+    public Guid? OwnerUserId { get; private set; }
     public string? RecipientName { get; private set; }
     public string? RecipientPhone { get; private set; }
     public DeliveryAddress DestinationAddress { get; private set; } = default!;
+    public DeliveryAddress? PickupAddress { get; private set; }
     public TrackingInfo Tracking { get; private set; } = default!;
     public ShipmentPriority Priority { get; private set; }
 
@@ -57,7 +60,9 @@ public sealed class Shipment : AggregateRoot<ShipmentId>
         ShipmentPriority priority = ShipmentPriority.Standard,
         string? recipientName = null,
         string? recipientPhone = null,
-        string? specialInstructions = null)
+        string? specialInstructions = null,
+        Guid? ownerUserId = null,
+        DeliveryAddress? pickupAddress = null)
     {
         if (string.IsNullOrWhiteSpace(senderId))
             return Result<Shipment>.Failure(ShipmentErrors.EmptySenderId);
@@ -75,6 +80,8 @@ public sealed class Shipment : AggregateRoot<ShipmentId>
         var shipment = new Shipment(ShipmentId.New())
         {
             SenderId = senderId.Trim(),
+            OwnerUserId = ownerUserId,
+            PickupAddress = pickupAddress,
             DestinationAddress = destinationAddress,
             Priority = priority,
             RecipientName = NormalizeOptional(recipientName),

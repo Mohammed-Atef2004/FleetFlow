@@ -29,8 +29,8 @@ export class InvoicesService {
     return this.http.get<InvoiceDetailsDto>(`${this.baseUrl}/${invoiceId}`);
   }
 
-  create(): Observable<StronglyTypedId> {
-    return this.http.post<StronglyTypedId>(this.baseUrl, {});
+  create(shipmentId: string): Observable<StronglyTypedId> {
+    return this.http.post<StronglyTypedId>(this.baseUrl, { shipmentId });
   }
 
   addItem(

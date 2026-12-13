@@ -10,10 +10,12 @@ using Application.Inventory.UpdateWeight;
 using Domain.Inventory.ValueObjects;
 using Domain.SharedKernel;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers
 {
+    [Authorize(Roles = "Dispatcher,Admin,SuperAdmin")]
     [Route("api/inventory")]
     public sealed class InventoryController : ApiController
     {

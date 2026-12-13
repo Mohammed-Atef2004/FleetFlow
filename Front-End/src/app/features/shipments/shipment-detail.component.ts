@@ -60,6 +60,10 @@ type ModalType =
 
       @if (shipment()) {
         <div class="header-actions">
+          @if (auth.userRole() === 'Customer') {
+            <button type="button" class="btn btn-secondary" (click)="openModal('address')">Update Address</button>
+            <button type="button" class="btn btn-danger" (click)="openModal('cancel')">Cancel Shipment</button>
+          } @else {
           <button type="button" class="btn btn-secondary" (click)="openModal('address')">Update Address</button>
           <button type="button" class="btn btn-secondary" (click)="openModal('carrier')">Assign Carrier</button>
           <button type="button" class="btn btn-primary" (click)="dispatch()">Dispatch</button>
@@ -67,6 +71,7 @@ type ModalType =
           <button type="button" class="btn btn-success" (click)="openModal('deliver')">Mark Delivered</button>
           <button type="button" class="btn btn-warning" (click)="openModal('fail')">Delivery Failed</button>
           <button type="button" class="btn btn-danger" (click)="openModal('cancel')">Cancel</button>
+          }
         </div>
       }
     </div>
@@ -109,6 +114,7 @@ type ModalType =
         </div>
       </div>
 
+      @if (auth.userRole() !== 'Customer') {
       <div class="card" style="margin-bottom: 20px;">
         <div class="card-header">
           <h2>AI Delivery Prediction</h2>
@@ -154,16 +160,19 @@ type ModalType =
           }
         </div>
       </div>
+      }
 
       <div class="card" style="margin-bottom: 20px;">
         <div class="card-header">
           <h2>Sender &amp; Recipient</h2>
         </div>
         <div class="card-body detail-grid">
-          <div class="kv-item">
-            <span class="kv-label">Sender ID</span>
-            <span class="kv-value mono">{{ s.senderId }}</span>
-          </div>
+          @if (auth.userRole() !== 'Customer') {
+            <div class="kv-item">
+              <span class="kv-label">Sender ID</span>
+              <span class="kv-value mono">{{ s.senderId }}</span>
+            </div>
+          }
           <div class="kv-item">
             <span class="kv-label">Recipient Name</span>
             <span class="kv-value">{{ s.recipientName || '—' }}</span>
@@ -176,15 +185,23 @@ type ModalType =
             <span class="kv-label">Full Address</span>
             <span class="kv-value">{{ s.destinationAddress }}</span>
           </div>
+          @if (s.pickupAddress) {
+            <div class="kv-item">
+              <span class="kv-label">Pickup Address</span>
+              <span class="kv-value">{{ s.pickupAddress }}</span>
+            </div>
+          }
         </div>
       </div>
 
       <div class="card">
         <div class="card-header">
           <h2>Packages ({{ s.packages.length }})</h2>
-          <button type="button" class="btn btn-sm btn-primary" (click)="openModal('package')">
-            <app-icon name="plus" [size]="14" /> Add Package
-          </button>
+          @if (canEditShipment(s)) {
+            <button type="button" class="btn btn-sm btn-primary" (click)="openModal('package')">
+              <app-icon name="plus" [size]="14" /> Add Package
+            </button>
+          }
         </div>
         @if (s.packages.length === 0) {
           <div class="empty-state">
@@ -220,9 +237,11 @@ type ModalType =
                       }
                     </td>
                     <td style="text-align:right">
+                      @if (canEditShipment(s)) {
                       <button type="button" class="btn btn-sm btn-danger" (click)="removePackage(p.id)">
                         Remove
                       </button>
+                      }
                     </td>
                   </tr>
                 }
@@ -235,9 +254,11 @@ type ModalType =
       <div class="card" style="margin-top: 20px;">
         <div class="card-header">
           <h2>Route Checkpoints ({{ s.routePoints.length }})</h2>
-          <button type="button" class="btn btn-sm btn-primary" (click)="openModal('routePoint')">
-            <app-icon name="plus" [size]="14" /> Add Route Point
-          </button>
+          @if (auth.userRole() !== 'Customer') {
+            <button type="button" class="btn btn-sm btn-primary" (click)="openModal('routePoint')">
+              <app-icon name="plus" [size]="14" /> Add Route Point
+            </button>
+          }
         </div>
         @if (s.routePoints.length === 0) {
           <div class="empty-state">
@@ -480,7 +501,9 @@ type ModalType =
               </div>
               <form (ngSubmit)="submitCancel()">
                 <div class="modal-body form-grid">
-                  <div class="form-field full"><label>Cancelled By</label><input name="canBy" required [(ngModel)]="cancelForm.cancelledBy" /></div>
+                  @if (auth.userRole() !== 'Customer') {
+                    <div class="form-field full"><label>Cancelled By</label><input name="canBy" required [(ngModel)]="cancelForm.cancelledBy" /></div>
+                  }
                   <div class="form-field full"><label>Reason</label><textarea name="canR" required [(ngModel)]="cancelForm.reason"></textarea></div>
                 </div>
                 <div class="modal-footer">
@@ -514,7 +537,7 @@ export class ShipmentDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(ShipmentsService);
   private readonly aiApi = inject(AiService);
-  private readonly auth = inject(AuthService);
+  readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
 
   readonly loading = signal(true);
@@ -595,6 +618,10 @@ export class ShipmentDetailComponent implements OnInit {
         this.errorMsg.set(parseApiError(err));
       }
     });
+  }
+
+  canEditShipment(shipment: ShipmentDetailsDto): boolean {
+    return shipment.status === 'Created' || shipment.status === 'ReadyForPickup';
   }
 
   openModal(modal: ModalType): void {

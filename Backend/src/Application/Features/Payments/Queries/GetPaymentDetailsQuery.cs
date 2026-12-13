@@ -8,7 +8,7 @@ namespace Application.Features.Payments.Queries;
 // =====================
 // Query
 // =====================
-public record GetPaymentDetailsQuery(Guid PaymentId)
+public record GetPaymentDetailsQuery(Guid PaymentId, Guid? CustomerId = null)
     : IRequest<Result<PaymentDetailsDto>>;
 
 // =====================
@@ -18,10 +18,12 @@ public sealed class GetPaymentDetailsHandler
     : IRequestHandler<GetPaymentDetailsQuery, Result<PaymentDetailsDto>>
 {
     private readonly IPaymentRepository _paymentRepository;
+    private readonly Domain.Invoices.IInvoiceRepository _invoiceRepository;
 
-    public GetPaymentDetailsHandler(IPaymentRepository paymentRepository)
+    public GetPaymentDetailsHandler(IPaymentRepository paymentRepository, Domain.Invoices.IInvoiceRepository invoiceRepository)
     {
         _paymentRepository = paymentRepository;
+        _invoiceRepository = invoiceRepository;
     }
 
     public async Task<Result<PaymentDetailsDto>> Handle(
@@ -30,7 +32,9 @@ public sealed class GetPaymentDetailsHandler
     {
         var payment = await _paymentRepository.Query
             .FirstOrDefaultAsync(
-                x => x.Id == new PaymentId(query.PaymentId),
+                x => x.Id == new PaymentId(query.PaymentId) &&
+                    (!query.CustomerId.HasValue || _invoiceRepository.EntityQuery.Any(invoice =>
+                        invoice.Id == x.InvoiceId && invoice.CustomerId == query.CustomerId.Value)),
                 cancellationToken);
 
         if (payment is null)

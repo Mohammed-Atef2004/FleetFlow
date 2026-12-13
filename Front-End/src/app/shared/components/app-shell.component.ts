@@ -24,7 +24,7 @@ interface NavGroup {
           @if (!collapsed()) {
             <div class="brand-text">
               <strong>SLFMS</strong>
-              <span>Control Tower</span>
+              <span>{{ auth.userRole() === 'Customer' ? 'Customer Portal' : 'Control Tower' }}</span>
             </div>
           }
           <button type="button" class="collapse-btn" (click)="collapsed.set(!collapsed())" title="Toggle sidebar">
@@ -559,10 +559,14 @@ export class AppShellComponent {
 
   readonly visibleGroups = computed(() => {
     const isAdmin = this.auth.isAdmin();
+    const isCustomer = this.auth.userRole() === 'Customer';
     return this.navGroups
       .map((g) => ({
         ...g,
-        items: g.items.filter((i) => !i.adminOnly || isAdmin)
+        items: g.items.filter((i) =>
+          (!i.adminOnly || isAdmin) &&
+          (!isCustomer || i.route === '/shipments' || i.route === '/profile' || i.route === '/claims' || i.route === '/invoices' || i.route === '/payments')
+        )
       }))
       .filter((g) => g.items.length > 0);
   });

@@ -5,6 +5,7 @@ import { ActivatedRoute } from '@angular/router';
 import { PaymentDetailsDto, PaymentListItemDto } from '../../core/models/api.models';
 import { PaymentsService } from '../../core/services/api/payments.service';
 import { ToastService } from '../../core/services/toast.service';
+import { AuthService } from '../../core/services/auth.service';
 import { parseApiError } from '../../core/utils/error-parser';
 import { AppIconComponent } from '../../shared/components/app-icon.component';
 import { PaginationComponent } from '../../shared/components/pagination.component';
@@ -28,16 +29,18 @@ import { ModalDirective } from '../../shared/directives/modal.directive';
   template: `
     <div class="page-header">
       <div>
-        <h1>Payments</h1>
-        <p>Process invoice payments, review transaction history, and issue refunds.</p>
+        <h1>{{ auth.userRole() === 'Customer' ? 'My Payment History' : 'Payments' }}</h1>
+        <p>{{ auth.userRole() === 'Customer' ? 'Review payment activity for your invoices.' : 'Process invoice payments, review transaction history, and issue refunds.' }}</p>
       </div>
       <div class="header-actions">
         <button type="button" class="btn btn-secondary" (click)="load()" [disabled]="loading()">
           <app-icon name="refresh" [size]="15" /> Refresh
         </button>
+        @if (auth.userRole() !== 'Customer') {
         <button type="button" class="btn btn-primary" (click)="showProcess.set(true)">
           <app-icon name="plus" [size]="15" /> Process Payment
         </button>
+        }
       </div>
     </div>
 
@@ -108,7 +111,7 @@ import { ModalDirective } from '../../shared/directives/modal.directive';
                       <button type="button" class="btn btn-sm btn-secondary" (click)="viewDetails(p.id)">
                         Details
                       </button>
-                      @if (p.status === 'Processed') {
+                        @if (auth.userRole() !== 'Customer' && p.status === 'Processed') {
                         <button type="button" class="btn btn-sm btn-danger" (click)="refund(p.id)">
                           Refund
                         </button>
@@ -132,7 +135,7 @@ import { ModalDirective } from '../../shared/directives/modal.directive';
       />
     </div>
 
-    @if (showProcess()) {
+    @if (auth.userRole() !== 'Customer' && showProcess()) {
       <div class="modal-backdrop" (click)="showProcess.set(false)">
         <div
           class="modal-panel"
@@ -227,6 +230,7 @@ export class PaymentsComponent implements OnInit {
   private readonly api = inject(PaymentsService);
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
+  readonly auth = inject(AuthService);
 
   readonly loading = signal(false);
   readonly submitting = signal(false);
@@ -259,7 +263,7 @@ export class PaymentsComponent implements OnInit {
     const qp = this.route.snapshot.queryParamMap;
     const inv = qp.get('invoiceId');
     const amt = qp.get('amount');
-    if (inv) {
+    if (inv && this.auth.userRole() !== 'Customer') {
       this.payForm.invoiceId = inv;
       this.payForm.amount = Number(amt || 0);
       this.showProcess.set(true);

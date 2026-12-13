@@ -14,7 +14,15 @@ export const guestGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
   const router = inject(Router);
   if (!auth.isAuthenticated()) return true;
-  return router.createUrlTree(['/dashboard']);
+  return router.createUrlTree([auth.userRole() === 'Customer' ? '/shipments' : '/dashboard']);
+};
+
+export const customerPortalGuard: CanActivateFn = (_route, state) => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  if (auth.userRole() !== 'Customer') return true;
+  if (state.url.startsWith('/shipments') || state.url.startsWith('/profile') || state.url.startsWith('/claims') || state.url.startsWith('/invoices') || state.url.startsWith('/payments')) return true;
+  return router.createUrlTree(['/shipments']);
 };
 
 export const roleGuard = (allowedRoles: string[]): CanActivateFn => {

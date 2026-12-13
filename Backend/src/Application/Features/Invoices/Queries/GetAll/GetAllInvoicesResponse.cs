@@ -5,5 +5,6 @@ namespace Application.Features.Invoices.Queries.GetAll
         Guid Id,
         string Status,
         decimal TotalPrice,
-        int ItemCount);
+        int ItemCount,
+        Guid? ShipmentId = null);
 }

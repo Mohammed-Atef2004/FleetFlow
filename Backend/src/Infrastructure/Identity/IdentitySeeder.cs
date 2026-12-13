@@ -51,6 +51,72 @@ public sealed class IdentitySeeder
 
         await EnsureIdentityRolesAsync(ct);
         await EnsureSuperAdminAsync(ct);
+        await EnsureDemoUserAsync(_settings.DemoCustomer, UserRole.Customer, ct);
+        await EnsureDemoUserAsync(_settings.DemoDispatcher, UserRole.Dispatcher, ct);
+    }
+
+    private async Task EnsureDemoUserAsync(DemoUserSeedSettings options, UserRole role, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(options.Email) || string.IsNullOrWhiteSpace(options.Username) || string.IsNullOrWhiteSpace(options.Password))
+            return;
+
+        var emailResult = Email.Create(options.Email);
+        var usernameResult = Username.Create(options.Username);
+        if (emailResult.IsFailure || usernameResult.IsFailure)
+        {
+            _logger.LogError("{Role} seed skipped because the configured email or username is invalid.", role);
+            return;
+        }
+
+        var email = emailResult.Value;
+        var username = usernameResult.Value;
+        var identityUser = await _userManager.FindByEmailAsync(email.Value);
+        if (identityUser is null)
+        {
+            identityUser = new ApplicationUser
+            {
+                UserName = username.Value,
+                Email = email.Value,
+                EmailConfirmed = true
+            };
+            var createResult = await _userManager.CreateAsync(identityUser, options.Password);
+            if (!createResult.Succeeded)
+            {
+                _logger.LogError("{Role} seed failed: {Errors}", role, string.Join("; ", createResult.Errors.Select(e => e.Description)));
+                return;
+            }
+        }
+
+        var roleName = role.ToString();
+        if (!await _userManager.IsInRoleAsync(identityUser, roleName))
+        {
+            var roleResult = await _userManager.AddToRoleAsync(identityUser, roleName);
+            if (!roleResult.Succeeded)
+            {
+                _logger.LogError("Could not assign {Role} to seeded user: {Errors}", role, string.Join("; ", roleResult.Errors.Select(e => e.Description)));
+                return;
+            }
+        }
+
+        if (await _dbContext.DomainUsers.AnyAsync(user => user.Email == email, ct))
+            return;
+
+        var domainUserResult = User.Create(identityUser.Id, email, username,
+            options.FirstName, options.LastName, false, false, role);
+        if (domainUserResult.IsFailure)
+        {
+            _logger.LogError("{Role} domain-user seed failed: {Error}", role, domainUserResult.Error.Message);
+            return;
+        }
+
+        var domainUser = domainUserResult.Value;
+        var confirmResult = domainUser.ConfirmEmail();
+        if (confirmResult.IsFailure)
+            _logger.LogWarning("Could not confirm seeded {Role} user {Email}: {Error}", role, email.Value, confirmResult.Error.Message);
+
+        _dbContext.DomainUsers.Add(domainUser);
+        await _dbContext.SaveChangesAsync(ct);
+        _logger.LogInformation("Seeded demo {Role} user {Email}.", role, email.Value);
     }
 
     /// <summary>Create every application role so role checks never fail on a fresh DB.</summary>

@@ -17,14 +17,20 @@ public sealed class FrontendContractTests
         await using var factory = new ApiFactory();
         var login = await factory.LoginAsync();
         var client = login.Client;
+        await factory.LoginCustomerAsync();
 
         // 1. Admin users & Profile & Security
         var usersResp = await client.GetAsync("/api/admin/users?pageNumber=1&pageSize=20");
         usersResp.StatusCode.Should().Be(HttpStatusCode.OK);
         using var usersDoc = JsonDocument.Parse(await usersResp.Content.ReadAsStringAsync());
         var adminUserId = usersDoc.RootElement.GetProperty("items")[0].GetProperty("id").GetGuid();
+        var customerUserId = usersDoc.RootElement.GetProperty("items")
+            .EnumerateArray()
+            .Single(user => user.GetProperty("role").GetString() == "Customer")
+            .GetProperty("id")
+            .GetGuid();
 
-        (await client.PostAsJsonAsync($"/api/admin/users/{adminUserId}/unlock", new { }))
+        (await client.PostAsJsonAsync($"/api/admin/users/{customerUserId}/unlock", new { }))
             .StatusCode.Should().Be(HttpStatusCode.NoContent);
 
         (await client.PutAsJsonAsync("/api/profile/change-name", new { firstName = "Fleet", lastName = "Admin" }))
@@ -204,7 +210,7 @@ public sealed class FrontendContractTests
         (await client.GetAsync($"/api/shipments/{shipmentId}")).StatusCode.Should().Be(HttpStatusCode.OK);
 
         // 6. Invoices & Payments
-        var invoiceResp = await client.PostAsJsonAsync("/api/invoices", new { });
+        var invoiceResp = await client.PostAsJsonAsync("/api/invoices", new { shipmentId });
         invoiceResp.StatusCode.Should().Be(HttpStatusCode.Created);
         using var invoiceDoc = JsonDocument.Parse(await invoiceResp.Content.ReadAsStringAsync());
         var invoiceId = invoiceDoc.RootElement.GetProperty("id").GetGuid();

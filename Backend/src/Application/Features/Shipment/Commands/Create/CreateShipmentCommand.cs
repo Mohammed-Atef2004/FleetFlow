@@ -19,4 +19,11 @@ public sealed record CreateShipmentCommand(
     ShipmentPriority Priority = ShipmentPriority.Standard,
     string? RecipientName = null,
     string? RecipientPhone = null,
-    string? SpecialInstructions = null) : IRequest<Result<Guid>>;
+    string? SpecialInstructions = null,
+    Guid? OwnerUserId = null,
+    string? PickupStreet = null,
+    string? PickupCity = null,
+    string? PickupState = null,
+    string? PickupZipCode = null,
+    string? PickupCountry = null,
+    string? PickupApartmentUnit = null) : IRequest<Result<Guid>>;

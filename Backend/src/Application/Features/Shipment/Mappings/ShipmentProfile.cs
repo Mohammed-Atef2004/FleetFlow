@@ -35,6 +35,7 @@ public sealed class ShipmentProfile : Profile
             .ForMember(d => d.RecipientPhone, o => o.MapFrom(s => s.RecipientPhone))
             .ForMember(d => d.DestinationCity, o => o.MapFrom(s => s.DestinationAddress.City))
             .ForMember(d => d.DestinationAddress, o => o.MapFrom(s => s.DestinationAddress.FullAddress))
+            .ForMember(d => d.PickupAddress, o => o.MapFrom(s => s.PickupAddress == null ? null : s.PickupAddress.FullAddress))
             .ForMember(d => d.CarrierName, o => o.MapFrom(s => s.Tracking.CarrierName))
             .ForMember(d => d.EstimatedDeliveryDate, o => o.MapFrom(s => s.Tracking.EstimatedDeliveryDate))
             .ForMember(d => d.TotalPackages, o => o.MapFrom(s => s.TotalPackages))

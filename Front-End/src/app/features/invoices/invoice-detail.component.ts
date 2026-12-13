@@ -5,6 +5,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { InvoiceDetailsDto, InvoiceStatus, extractId } from '../../core/models/api.models';
 import { InvoicesService } from '../../core/services/api/invoices.service';
 import { ToastService } from '../../core/services/toast.service';
+import { AuthService } from '../../core/services/auth.service';
 import { parseApiError } from '../../core/utils/error-parser';
 import { AppIconComponent } from '../../shared/components/app-icon.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge.component';
@@ -22,6 +23,7 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
         <h1>Invoice Details</h1>
         <p class="mono">{{ invoiceId }}</p>
       </div>
+      @if (auth.userRole() !== 'Customer') {
       <div class="header-actions">
         <button type="button" class="btn btn-primary" (click)="issue()">Issue Invoice</button>
         <button type="button" class="btn btn-danger" (click)="cancel()">Cancel Invoice</button>
@@ -33,6 +35,9 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
           Process Payment
         </a>
       </div>
+      } @else {
+        <a [routerLink]="['/payments']" [queryParams]="{ invoiceId: invoiceId }" class="btn btn-secondary">Payment history</a>
+      }
     </div>
 
     @if (errorMsg()) {
@@ -43,6 +48,9 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
     }
 
     @if (invoice(); as inv) {
+      @if (inv.shipmentId) {
+        <div class="card" style="margin-bottom:16px"><div class="card-body">Shipment: <a [routerLink]="['/shipments', inv.shipmentId]" class="mono">{{ inv.shipmentId }}</a></div></div>
+      }
       <div class="stats-grid">
         <div class="stat-card">
           <div class="stat-top"><span>Invoice ID</span></div>
@@ -99,6 +107,7 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
       </div>
     }
 
+    @if (auth.userRole() !== 'Customer') {
     <div class="card">
       <div class="card-header"><h2>Add Line Item</h2></div>
       <form class="card-body form-grid" (ngSubmit)="addItem()">
@@ -119,6 +128,7 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
         </div>
       </form>
     </div>
+    }
   `,
   styles: [`
     .back-link {
@@ -133,6 +143,7 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
 export class InvoiceDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(InvoicesService);
+  readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
 
   readonly invoice = signal<InvoiceDetailsDto | null>(null);

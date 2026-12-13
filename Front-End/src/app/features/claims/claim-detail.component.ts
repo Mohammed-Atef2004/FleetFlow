@@ -6,6 +6,7 @@ import { ClaimDto } from '../../core/models/api.models';
 import { ClaimRiskAssessmentDto } from '../../core/models/ai.models';
 import { ClaimsService } from '../../core/services/api/claims.service';
 import { AiService } from '../../core/services/api/ai.service';
+import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { parseApiError } from '../../core/utils/error-parser';
 import { AppIconComponent } from '../../shared/components/app-icon.component';
@@ -38,11 +39,12 @@ import { ModalDirective } from '../../shared/directives/modal.directive';
           </div>
           <p class="mono">Claim ID: {{ c.id }}</p>
         } @else {
-          <h1>Claim Review</h1>
+          <h1>{{ auth.userRole() === 'Customer' ? 'Claim Details' : 'Claim Review' }}</h1>
         }
       </div>
 
       @if (claim(); as c) {
+        @if (auth.userRole() !== 'Customer') {
         <div class="header-actions">
           @if (c.status === 'Submitted') {
             <button type="button" class="btn btn-primary" (click)="startReview()">Start Review</button>
@@ -55,6 +57,7 @@ import { ModalDirective } from '../../shared/directives/modal.directive';
             <button type="button" class="btn btn-primary" (click)="processPayment()">Process Payout</button>
           }
         </div>
+        }
       }
     </div>
 
@@ -83,6 +86,7 @@ import { ModalDirective } from '../../shared/directives/modal.directive';
         </div>
       </div>
 
+      @if (auth.userRole() !== 'Customer') {
       <div class="card" style="margin-bottom:20px">
         <div class="card-header">
           <h2>AI Risk Assessment</h2>
@@ -128,6 +132,7 @@ import { ModalDirective } from '../../shared/directives/modal.directive';
           }
         </div>
       </div>
+      }
 
       <div class="card" style="margin-bottom:20px">
         <div class="card-header"><h2>Claim Details</h2></div>
@@ -138,10 +143,12 @@ import { ModalDirective } from '../../shared/directives/modal.directive';
               <a [routerLink]="['/shipments', c.shipmentId]" class="mono">{{ c.shipmentId }}</a>
             </span>
           </div>
-          <div class="kv-item">
-            <span class="kv-label">Customer ID</span>
-            <span class="kv-value mono">{{ c.customerId }}</span>
-          </div>
+          @if (auth.userRole() !== 'Customer') {
+            <div class="kv-item">
+              <span class="kv-label">Customer ID</span>
+              <span class="kv-value mono">{{ c.customerId }}</span>
+            </div>
+          }
           <div class="kv-item" style="grid-column:1/-1">
             <span class="kv-label">Description</span>
             <span class="kv-value">{{ c.description }}</span>
@@ -270,6 +277,7 @@ import { ModalDirective } from '../../shared/directives/modal.directive';
   `]
 })
 export class ClaimDetailComponent implements OnInit {
+  readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(ClaimsService);
   private readonly aiApi = inject(AiService);

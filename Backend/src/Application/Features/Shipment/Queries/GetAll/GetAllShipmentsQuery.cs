@@ -7,5 +7,6 @@ namespace Application.Features.Shipment.Queries.GetAll;
 public sealed record GetAllShipmentsQuery(
     ShipmentStatus? Status = null,
     int PageNumber = 1,
-    int PageSize = 20)
+    int PageSize = 20,
+    Guid? OwnerUserId = null)
     : IRequest<Result<PagedResult<ShipmentListDto>>>;

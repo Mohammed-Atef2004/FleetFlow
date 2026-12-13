@@ -65,10 +65,12 @@ function routeRowCells(fixture: ReturnType<typeof TestBed.createComponent>): Ele
 
 describe('ShipmentDetailComponent', () => {
   const getById = vi.fn();
+  let role: 'Customer' | 'Dispatcher' = 'Dispatcher';
 
   beforeEach(async () => {
     getById.mockReset();
     getById.mockReturnValue(of(details()));
+    role = 'Dispatcher';
 
     await TestBed.configureTestingModule({
       imports: [ShipmentDetailComponent],
@@ -80,7 +82,7 @@ describe('ShipmentDetailComponent', () => {
         },
         { provide: ShipmentsService, useValue: { getById } },
         { provide: AiService, useValue: { getShipmentEta: vi.fn() } },
-        { provide: AuthService, useValue: { session: () => null } },
+        { provide: AuthService, useValue: { session: () => null, userRole: () => role } },
         {
           provide: ToastService,
           useValue: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }
@@ -124,5 +126,19 @@ describe('ShipmentDetailComponent', () => {
     expect(component.routePointLabel('OutForDelivery')).toBe('Out for Delivery');
     expect(component.routePointLabel('SortingFacility')).toBe('Sorting Facility');
     expect(component.routePointLabel('SomethingNew')).toBe('SomethingNew');
+  });
+
+  it('shows customers only customer shipment actions', () => {
+    role = 'Customer';
+
+    const fixture = TestBed.createComponent(ShipmentDetailComponent);
+    fixture.detectChanges();
+
+    const actions = fixture.nativeElement.querySelector('.header-actions').textContent;
+    expect(actions).toContain('Update Address');
+    expect(actions).toContain('Cancel Shipment');
+    expect(actions).not.toContain('Assign Carrier');
+    expect(actions).not.toContain('Dispatch');
+    expect(actions).not.toContain('Mark Delivered');
   });
 });

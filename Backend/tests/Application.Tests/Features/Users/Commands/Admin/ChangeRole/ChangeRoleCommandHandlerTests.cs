@@ -21,6 +21,7 @@ public class ChangeRoleCommandHandlerTests
     private readonly FakeAuditService _audit = new();
     private readonly ChangeRoleCommandHandler _handler;
     private readonly User _user;
+    private readonly User _actor;
 
     public ChangeRoleCommandHandlerTests()
     {
@@ -32,15 +33,28 @@ public class ChangeRoleCommandHandlerTests
             Username.Create("username").Value,
             "John", "Doe", false, false,
             UserRole.Customer).Value;
+
+        _actor = User.Create(
+            "identity-actor",
+            Domain.Users.ValueObjects.Email.Create("actor@example.com").Value,
+            Username.Create("actorname").Value,
+            "System", "Owner", false, false,
+            UserRole.SuperAdmin).Value;
     }
 
     private ChangeRoleCommand Command(UserRole newRole)
-        => new(_user.Id, Guid.NewGuid(), newRole);
+        => new(_user.Id, _actor.Id, newRole);
+
+    private async Task SeedUsersAsync()
+    {
+        await _repo.AddAsync(_actor);
+        await _repo.AddAsync(_user);
+    }
 
     [Fact]
     public async Task Handle_ValidChange_ShouldSyncIdentity_AndAudit()
     {
-        await _repo.AddAsync(_user);
+        await SeedUsersAsync();
         var command = Command(UserRole.Dispatcher);
 
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -63,7 +77,7 @@ public class ChangeRoleCommandHandlerTests
     [Fact]
     public async Task Handle_SameRole_ShouldFail_WithoutTouchingIdentity()
     {
-        await _repo.AddAsync(_user);
+        await SeedUsersAsync();
 
         var result = await _handler.Handle(Command(UserRole.Customer), CancellationToken.None);
 
@@ -77,11 +91,11 @@ public class ChangeRoleCommandHandlerTests
     [Fact]
     public async Task Handle_SuperAdminRole_ShouldFail_WithoutTouchingIdentity()
     {
-        await _repo.AddAsync(_user);
+        await SeedUsersAsync();
 
         var result = await _handler.Handle(Command(UserRole.SuperAdmin), CancellationToken.None);
 
-        result.Error.Should().Be(UserErrors.CannotAssignSuperAdminRole);
+        result.Error.Should().Be(UserErrors.AdminAccountManagementForbidden);
         _user.Role.Should().Be(UserRole.Customer);
         _identity.AssignedRoles.Should().BeEmpty();
         _identity.RemovedRoles.Should().BeEmpty();
@@ -92,7 +106,7 @@ public class ChangeRoleCommandHandlerTests
     public async Task Handle_DeactivatedUser_ShouldFail_WithoutTouchingIdentity()
     {
         _user.Deactivate("policy violation");
-        await _repo.AddAsync(_user);
+        await SeedUsersAsync();
 
         var result = await _handler.Handle(Command(UserRole.Dispatcher), CancellationToken.None);
 
@@ -105,7 +119,7 @@ public class ChangeRoleCommandHandlerTests
     [Fact]
     public async Task Handle_IdentityAssignFailure_ShouldFail_WithoutTouchingDomain()
     {
-        await _repo.AddAsync(_user);
+        await SeedUsersAsync();
         _identity.FailAssignRole = true;
 
         var result = await _handler.Handle(Command(UserRole.Dispatcher), CancellationToken.None);
@@ -119,7 +133,7 @@ public class ChangeRoleCommandHandlerTests
     [Fact]
     public async Task Handle_IdentityRemoveFailure_ShouldRollBackNewRole_AndNotPersist()
     {
-        await _repo.AddAsync(_user);
+        await SeedUsersAsync();
         _identity.FailRemoveRole = true;
 
         var result = await _handler.Handle(Command(UserRole.Dispatcher), CancellationToken.None);

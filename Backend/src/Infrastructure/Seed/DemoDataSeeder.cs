@@ -12,6 +12,7 @@ using Domain.Payments;
 using Domain.SharedKernel;
 using Domain.Shifts;
 using Domain.Shipments.Enums;
+using Domain.Users;
 using Domain.Shipments.ValueObjects;
 using Domain.Vehicles;
 using Domain.Vehicles.Enums;
@@ -141,6 +142,7 @@ public sealed class DemoDataSeeder
         // one exists so the demo data points at a plausible user.
         var existing = await _dbContext.DomainUsers
             .AsNoTracking()
+            .Where(user => user.Role == UserRole.Customer)
             .Select(user => (Guid?)user.Id)
             .FirstOrDefaultAsync(ct);
 
@@ -313,7 +315,7 @@ public sealed class DemoDataSeeder
         };
 
         // ---------- Shipments ----------
-        var delivered = NewShipment(
+        var delivered = NewShipment(customerId,
             "SLFMS-DEMO-1001", ShipmentPriority.Express,
             "Mona Adel", "+20 100 111 2233",
             "18 Nile Street", "Alexandria", "Alexandria", "21500", "Egypt",
@@ -325,7 +327,7 @@ public sealed class DemoDataSeeder
         Ok(delivered.AddRoutePoint("Alexandria Delivery Station", "Out for delivery", now.AddDays(-1), RoutePointType.OutForDelivery), "route point");
         Ok(delivered.MarkDelivered(now.AddHours(-6), "Mona Adel"), "mark delivered");
 
-        var inTransit = NewShipment(
+        var inTransit = NewShipment(customerId,
             "SLFMS-DEMO-1002", ShipmentPriority.Standard,
             "Karim Fathy", "+20 122 555 7788",
             "5 El-Horreya Road", "Tanta", "Gharbia", "31511", "Egypt",
@@ -336,7 +338,7 @@ public sealed class DemoDataSeeder
         Ok(inTransit.AddRoutePoint("Cairo Central Warehouse", "Loaded onto Delta Cargo truck", now.AddDays(-1), RoutePointType.Origin), "route point");
         Ok(inTransit.AddRoutePoint("Tanta Transit Hub", "Arrived at transit hub", now.AddHours(-4), RoutePointType.Transit), "route point");
 
-        var atCustoms = NewShipment(
+        var atCustoms = NewShipment(customerId,
             "SLFMS-DEMO-1003", ShipmentPriority.Standard,
             "Nour Trading LLC", "+971 50 123 4567",
             "Warehouse 4, Jebel Ali Free Zone", "Dubai", "Dubai", "00000", "United Arab Emirates",
@@ -346,7 +348,7 @@ public sealed class DemoDataSeeder
         Ok(atCustoms.AddRoutePoint("Cairo Central Warehouse", "Export paperwork prepared", now.AddDays(-2), RoutePointType.Origin), "route point");
         Ok(atCustoms.AddRoutePoint("Cairo Airport Customs", "Awaiting customs clearance", now.AddHours(-10), RoutePointType.CustomsClearance), "route point");
 
-        var outForDelivery = NewShipment(
+        var outForDelivery = NewShipment(customerId,
             "SLFMS-DEMO-1004", ShipmentPriority.Overnight,
             "Hala Mostafa", "+20 111 909 3344",
             "22 El-Nasr Street", "Giza", "Giza", "12511", "Egypt",
@@ -356,7 +358,7 @@ public sealed class DemoDataSeeder
         Ok(outForDelivery.AddRoutePoint("Giza Distribution Center", "Picked from warehouse", now.AddHours(-5), RoutePointType.Origin), "route point");
         Ok(outForDelivery.AddRoutePoint("Dokki Delivery Station", "Out for delivery", now.AddHours(-1), RoutePointType.OutForDelivery), "route point");
 
-        var deliveryFailed = NewShipment(
+        var deliveryFailed = NewShipment(customerId,
             "SLFMS-DEMO-1005", ShipmentPriority.Express,
             "Youssef Samir", "+20 100 777 6655",
             "9 El-Gomhoreya Street", "Mansoura", "Dakahlia", "35511", "Egypt",
@@ -367,12 +369,12 @@ public sealed class DemoDataSeeder
         Ok(deliveryFailed.AddRoutePoint("Mansoura Delivery Station", "Out for delivery", now.AddHours(-3), RoutePointType.OutForDelivery), "route point");
         Ok(deliveryFailed.MarkDeliveryFailed("Recipient unavailable at the address."), "mark delivery failed");
 
-        var awaitingPackages = NewShipment(
+        var awaitingPackages = NewShipment(customerId,
             "SLFMS-DEMO-1006", ShipmentPriority.Economy,
             "Tarek Ibrahim", "+20 109 445 2211",
             "31 Corniche El-Nil", "Aswan", "Aswan", "81511", "Egypt");
 
-        var cancelled = NewShipment(
+        var cancelled = NewShipment(customerId,
             "SLFMS-DEMO-1007", ShipmentPriority.Standard,
             "Salma Youssef", "+20 128 330 9911",
             "3 El-Thawra Street", "Luxor", "Luxor", "85951", "Egypt",
@@ -385,26 +387,26 @@ public sealed class DemoDataSeeder
         };
 
         // ---------- Invoices & payments ----------
-        var draftInvoice = NewInvoice(
+        var draftInvoice = NewInvoice(customerId, awaitingPackages.Id.Value,
             ("Freight — Cairo to Alexandria", 1_200m, 1),
             ("Fuel surcharge", 150m, 1));
 
-        var issuedInvoice = NewInvoice(
+        var issuedInvoice = NewInvoice(customerId, delivered.Id.Value,
             ("Freight — Cairo to Tanta", 980m, 1),
             ("Handling and packing", 120m, 2));
         Ok(issuedInvoice.Issue(), "issue invoice");
 
-        var paidInvoice = NewInvoice(
+        var paidInvoice = NewInvoice(customerId, inTransit.Id.Value,
             ("Cold-chain shipment to Giza", 1_650m, 1),
             ("Refrigeration surcharge", 250m, 1));
         Ok(paidInvoice.Issue(), "issue invoice");
         Ok(paidInvoice.Pay(), "pay invoice");
 
-        var refundedInvoice = NewInvoice(
+        var refundedInvoice = NewInvoice(customerId, atCustoms.Id.Value,
             ("Export documentation — Dubai lane", 420m, 1));
         Ok(refundedInvoice.Issue(), "issue invoice");
 
-        var cancelledInvoice = NewInvoice(
+        var cancelledInvoice = NewInvoice(customerId, cancelled.Id.Value,
             ("Cancelled pickup — Luxor", 300m, 1));
         Ok(cancelledInvoice.Cancel(), "cancel invoice");
 
@@ -412,6 +414,9 @@ public sealed class DemoDataSeeder
         {
             draftInvoice, issuedInvoice, paidInvoice, refundedInvoice, cancelledInvoice
         };
+
+        var bankTransfer = Ok(PaymentMethod.BankTransfer(), "payment method");
+
 
         // Each payment must own its PaymentMethod instance. The value object is
         // mapped as an owned type, and EF Core writes NULL when the same
@@ -434,10 +439,8 @@ public sealed class DemoDataSeeder
         Ok(refundedPayment.Refund(), "refund payment");
 
         var failedPayment = Ok(
-            Payment.Create(
-                issuedInvoice.Id,
-                issuedInvoice.TotalPrice,
-                Ok(PaymentMethod.CreditCard("Mastercard", "5100"), "payment method")),
+            Payment.Create(issuedInvoice.Id, issuedInvoice.TotalPrice,
+                Ok(PaymentMethod.CreditCard("Visa", "4242"), "payment method")),
             "payment");
         Ok(failedPayment.Fail("DEMO-TX-1003", "Card declined by the issuing bank."), "fail payment");
 
@@ -640,6 +643,7 @@ public sealed class DemoDataSeeder
             $"shift for driver {driver.FullName}");
 
     private static ShipmentAggregate NewShipment(
+        Guid customerId,
         string trackingNumber,
         ShipmentPriority priority,
         string recipientName,
@@ -662,7 +666,8 @@ public sealed class DemoDataSeeder
                 trackingNumber: trackingNumber,
                 priority: priority,
                 recipientName: recipientName,
-                recipientPhone: recipientPhone),
+                recipientPhone: recipientPhone,
+                ownerUserId: customerId),
             $"shipment {trackingNumber}");
 
         foreach (var package in packages)
@@ -682,9 +687,9 @@ public sealed class DemoDataSeeder
         return shipment;
     }
 
-    private static Invoice NewInvoice(params (string Description, decimal Price, int Quantity)[] lines)
+    private static Invoice NewInvoice(Guid customerId, Guid shipmentId, params (string Description, decimal Price, int Quantity)[] lines)
     {
-        var invoice = Ok(Invoice.Create(), "invoice");
+        var invoice = Ok(Invoice.Create(shipmentId, customerId), "invoice");
 
         foreach (var line in lines)
         {

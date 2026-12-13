@@ -9,10 +9,12 @@ using Application.Features.Vehicle.Queries.GetAll;
 using Application.Features.Vehicle.Queries.GetById;
 using Domain.SharedKernel;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
 
+[Authorize(Roles = "Dispatcher,Admin,SuperAdmin")]
 public class VehiclesController : ApiController
 {
     public VehiclesController(ISender sender) : base(sender)

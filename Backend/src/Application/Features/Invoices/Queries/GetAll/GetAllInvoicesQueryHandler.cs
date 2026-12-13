@@ -17,8 +17,10 @@ namespace Application.Features.Invoices.Queries.GetAll
         {
             var page = PaginationRequest.Create(request.PageNumber, request.PageSize);
 
-            var query = _invoiceRepository.EntityQuery
-                .OrderByDescending(invoice => invoice.CreatedAt);
+            var query = _invoiceRepository.EntityQuery.AsQueryable();
+            if (request.CustomerId.HasValue)
+                query = query.Where(invoice => invoice.CustomerId == request.CustomerId.Value && invoice.Status != Domain.Invoices.Enums.InvoiceStatus.Draft);
+            query = query.OrderByDescending(invoice => invoice.CreatedAt);
 
             var totalCount = await query.CountAsync(cancellationToken);
 
@@ -32,7 +34,8 @@ namespace Application.Features.Invoices.Queries.GetAll
                     invoice.Id.Id,
                     invoice.Status.ToString(),
                     invoice.TotalPrice,
-                    invoice.Items.Count))
+                    invoice.Items.Count,
+                    invoice.ShipmentId))
                 .ToList();
 
             return Result<PagedResult<InvoiceSummaryResponse>>.Success(
