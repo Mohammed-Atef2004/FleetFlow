@@ -298,6 +298,16 @@ export class ClaimsListComponent implements OnInit {
   }
 
   submitClaim(): void {
+    const docName = this.claimForm.documentFileName.trim();
+    const docUrl = this.claimForm.documentFileUrl.trim();
+    if ((docName && !docUrl) || (!docName && docUrl)) {
+      this.toast.warning(
+        'Incomplete document',
+        'Provide both a document file name and URL, or leave both blank.'
+      );
+      return;
+    }
+
     this.submitting.set(true);
     this.api
       .submit({
@@ -306,10 +316,10 @@ export class ClaimsListComponent implements OnInit {
         amount: Number(this.claimForm.amount),
         currency: this.claimForm.currency.trim(),
         description: this.claimForm.description,
-        documentFileName: this.claimForm.documentFileName || null,
-        documentFileUrl: this.claimForm.documentFileUrl || null,
-        documentContentType: this.claimForm.documentFileName ? 'application/octet-stream' : null,
-        documentFileSizeBytes: this.claimForm.documentFileName ? 1024 : null
+        documentFileName: docName || null,
+        documentFileUrl: docUrl || null,
+        documentContentType: docName ? 'application/octet-stream' : null,
+        documentFileSizeBytes: docName ? 1024 : null
       })
       .subscribe({
         next: (res) => {

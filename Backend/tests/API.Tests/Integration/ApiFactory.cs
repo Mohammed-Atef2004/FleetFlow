@@ -68,11 +68,13 @@ public sealed class ApiFactory : WebApplicationFactory<API.Program>
                 ["Jwt:Audience"] = "SLFMS-Client",
                 ["Outbox:Enabled"] = "false",
                 ["Database:AutoMigrate"] = "false",
+ demo/local-demo-build
                 // Development configuration seeds demo data for local use;
                 // integration tests must start from a genuinely empty store.
                 ["Seed:Enabled"] = "false",
                 ["Seed:DemoData:Enabled"] = "false",
                 ["EmailSettings:DeliveryMode"] = _useEmailTestSink ? "Smtp" : "Console",
+
                 ["Redis:ConnectionString"] = "",
                 ["Observability:OtlpEndpoint"] = "",
                 ["Logging:UseJsonConsole"] = "false",

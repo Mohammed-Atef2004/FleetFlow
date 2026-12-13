@@ -212,7 +212,7 @@ const EMPTY_SUMMARY: DashboardSummaryDto = {
       </div>
     </div>
 
-    <div class="dash-grid" style="margin-top: 20px;">
+    <div class="dash-grid dash-grid--spaced">
       <div class="card">
         <div class="card-header">
           <h2>Inventory Alerts</h2>
@@ -306,6 +306,10 @@ const EMPTY_SUMMARY: DashboardSummaryDto = {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 20px;
+
+      &--spaced {
+        margin-top: 20px;
+      }
 
       @media (max-width: 1024px) {
         grid-template-columns: 1fr;

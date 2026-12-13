@@ -4,12 +4,13 @@ import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { parseApiError } from '../../core/utils/error-parser';
+import { AppIconComponent } from '../../shared/components/app-icon.component';
 import { AuthLayoutComponent } from './auth-layout.component';
 
 @Component({
   selector: 'app-register',
   standalone: true,
-  imports: [FormsModule, RouterLink, AuthLayoutComponent],
+  imports: [FormsModule, RouterLink, AuthLayoutComponent, AppIconComponent],
   template: `
     <app-auth-layout>
       <div class="auth-head">
@@ -33,28 +34,45 @@ import { AuthLayoutComponent } from './auth-layout.component';
         <div class="form-grid">
           <div class="form-field">
             <label for="firstName">First Name</label>
-            <input id="firstName" name="firstName" required [(ngModel)]="firstName" />
+            <input id="firstName" name="firstName" autocomplete="given-name" required [(ngModel)]="firstName" />
           </div>
           <div class="form-field">
             <label for="lastName">Last Name</label>
-            <input id="lastName" name="lastName" required [(ngModel)]="lastName" />
+            <input id="lastName" name="lastName" autocomplete="family-name" required [(ngModel)]="lastName" />
           </div>
         </div>
 
         <div class="form-field">
           <label for="username">Username</label>
-          <input id="username" name="username" required [(ngModel)]="username" placeholder="jdoe_logistics" />
+          <input
+            id="username"
+            name="username"
+            autocomplete="username"
+            required
+            [(ngModel)]="username"
+            placeholder="jdoe_logistics"
+          />
         </div>
 
         <div class="form-field">
           <label for="email">Email Address</label>
-          <input id="email" name="email" type="email" required [(ngModel)]="email" placeholder="you@company.com" />
+          <input
+            id="email"
+            name="email"
+            type="email"
+            autocomplete="email"
+            required
+            [(ngModel)]="email"
+            placeholder="you@company.com"
+          />
         </div>
 
         <div class="form-field">
           <label for="password">Password</label>
+ demo/local-demo-build
           <input id="password" name="password" type="password" required [(ngModel)]="password" />
           <span class="field-hint">Use at least 8 characters. A longer passphrase is recommended.</span>
+
         </div>
 
         <button type="submit" class="btn btn-primary full-btn" [disabled]="loading()">
@@ -91,6 +109,7 @@ export class RegisterComponent {
   readonly loading = signal(false);
   readonly errorMsg = signal('');
   readonly successMsg = signal('');
+  readonly showPassword = signal(false);
 
   submit(): void {
     this.errorMsg.set('');

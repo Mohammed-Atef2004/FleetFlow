@@ -4,7 +4,7 @@
 ![C#](https://img.shields.io/badge/C%23-14-blue)
 ![SQL Server](https://img.shields.io/badge/SQL%20Server-2022-red)
 ![Architecture](https://img.shields.io/badge/Architecture-DDD%20%7C%20CQRS%20%7C%20Vertical%20Slice-success)
-![Tests](https://img.shields.io/badge/Tests-776%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/Tests-777%20passing-brightgreen)
 ![Observability](https://img.shields.io/badge/Observability-OpenTelemetry-blueviolet)
 
 SLFMS is a large-scale backend system built with .NET 10 to explore and apply modern enterprise software architecture patterns in a realistic logistics domain.
@@ -983,15 +983,16 @@ Publishing is gated on a green CI run:
 dotnet test
 ```
 
-The suite currently contains **776 passing tests**:
+The suite currently contains **777 passing tests**:
 
 - **Domain Unit Tests** (380) — aggregate behavior for all 10 aggregates (lifecycle transitions, invariants, value-object validation, money/currency rules, etc.)
 - **Application Handler Tests** (267) — commands and queries exercised with in-memory repositories, a fake unit of work, a fake payment gateway, a fake audit service and a fake AI service; they assert tracked reads, NotFound, invalid input, pagination metadata, persistence, and that AI enrichment degrades cleanly when disabled
 - **Architecture Tests** (6) — layer dependency and consistency rules enforced with NetArchTest (Domain has no Infrastructure references, handlers and aggregates are sealed, controllers share one namespace, etc.)
 - **Interceptor / Outbox Tests** (6) — events are written to the outbox in the same save, delivered after commit, retried with back-off, and a failed save produces no side effects (real DB constraint violation on SQLite in-memory)
-- **API Contract Tests** — the unified Problem Details contract over a real TestServer, plus composition-root guards (for example, every notification handler is registered exactly once)
-- **API Integration Tests** (12) — `WebApplicationFactory` boots the real pipeline against EF Core in-memory: health and readiness probes, `401` Problem Details, business endpoints protected by the fallback policy, login → authorized profile access, refresh tokens stored as digests, the dashboard summary counters, paginated list metadata, page-size clamping, outbox rows written on a real endpoint, and `429` rate limiting on login
+- **API Contract & Integration Tests** (118) — the unified Problem Details contract over a real TestServer, composition-root guards (for example, every notification handler is registered exactly once), and `WebApplicationFactory` boots the real pipeline against EF Core in-memory: health and readiness probes, `401` Problem Details, business endpoints protected by the fallback policy, login → authorized profile access, refresh tokens stored as digests, the dashboard summary counters, paginated list metadata, page-size clamping, outbox rows written on a real endpoint, and `429` rate limiting on login. One end-to-end test replays every request the Angular services send, so a route or payload change on either side breaks the build
 - **Demo Seeder Test** (1) — the demo dataset is built through the real aggregate APIs, covers every business area, writes no outbox messages, and is idempotent across restarts
+
+The Angular app has its own **Vitest suite of 93 tests across 21 files** (`npm test` in `Front-End/`), covering the HTTP contract of every API service, the auth interceptor and guards, and the key component behaviors (pagination, detail pages, and the auth screens).
 
 ---
 
@@ -1018,7 +1019,7 @@ The suite currently contains **776 passing tests**:
 - Soft delete and best-effort audit logging
 - OpenTelemetry traces/metrics, structured logging and `/health/live` + `/health/ready` probes
 - A hosted `BackgroundService` draining the outbox
-- 776 passing tests (Domain, Application, Architecture, Outbox/interceptor, API contract and end-to-end integration)
+- 777 passing backend tests (Domain, Application, Architecture, Outbox/interceptor, API contract and end-to-end integration) plus a 93-test Angular suite
 - Clean Domain layer (EF Core / ASP.NET / AutoMapper removed from Domain; enforced by architecture tests)
 - All projects unified on a single target framework (net10.0), packages upgraded to remove known vulnerabilities
 - Collection of known real bugs fixed (unassigned controller fields, shadowed repository context, null-dereference guards)

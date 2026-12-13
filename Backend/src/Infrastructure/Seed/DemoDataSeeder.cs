@@ -118,6 +118,13 @@ public sealed class DemoDataSeeder
             _dbContext.ChangeTracker.Clear();
             _logger.LogError(ex, "Demo data seeding failed; no business data was written.");
         }
+        catch (DbUpdateException ex)
+        {
+            // A relational constraint can reject the dataset even when the domain
+            // accepted it. Never take the whole API down because of demo data.
+            _dbContext.ChangeTracker.Clear();
+            _logger.LogError(ex, "Demo data seeding failed on save; no business data was written.");
+        }
     }
 
     private async Task<bool> HasBusinessDataAsync(CancellationToken ct) =>
@@ -410,21 +417,32 @@ public sealed class DemoDataSeeder
 
         var bankTransfer = Ok(PaymentMethod.BankTransfer(), "payment method");
 
+
+        // Each payment must own its PaymentMethod instance. The value object is
+        // mapped as an owned type, and EF Core writes NULL when the same
+        // instance is shared between two owners.
         var processedPayment = Ok(
-            Payment.Create(paidInvoice.Id, paidInvoice.TotalPrice,
+            Payment.Create(
+                paidInvoice.Id,
+                paidInvoice.TotalPrice,
                 Ok(PaymentMethod.CreditCard("Visa", "4242"), "payment method")),
             "payment");
         Ok(processedPayment.Process("DEMO-TX-1001"), "process payment");
 
         var refundedPayment = Ok(
-            Payment.Create(refundedInvoice.Id, refundedInvoice.TotalPrice, bankTransfer),
+            Payment.Create(
+                refundedInvoice.Id,
+                refundedInvoice.TotalPrice,
+                Ok(PaymentMethod.BankTransfer(), "payment method")),
             "payment");
         Ok(refundedPayment.Process("DEMO-TX-1002"), "process payment");
         Ok(refundedPayment.Refund(), "refund payment");
 
         var failedPayment = Ok(
+ demo/local-demo-build
             Payment.Create(issuedInvoice.Id, issuedInvoice.TotalPrice,
                 Ok(PaymentMethod.CreditCard("Visa", "4242"), "payment method")),
+
             "payment");
         Ok(failedPayment.Fail("DEMO-TX-1003", "Card declined by the issuing bank."), "fail payment");
 
