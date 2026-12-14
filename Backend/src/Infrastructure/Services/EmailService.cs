@@ -69,7 +69,7 @@ namespace Infrastructure.Services
             try
             {
                 var message = new MimeMessage();
-                message.From.Add(new MailboxAddress("SLFMS Support", _emailSettings.Email));
+                message.From.Add(new MailboxAddress("FleetFlow Support", _emailSettings.Email));
                 message.To.Add(MailboxAddress.Parse(to));
                 message.Subject = subject;
                 message.Body = new TextPart("html") { Text = body };
@@ -93,38 +93,38 @@ namespace Infrastructure.Services
         public async Task<Result> SendConfirmationEmailAsync(string email, string name, string confirmationLink, CancellationToken ct = default)
         {
             var body = GetConfirmationHtml(name, confirmationLink);
-            return await SendEmailAsync(email, "Confirm Your Email - SLFMS", body, ct);
+            return await SendEmailAsync(email, "Confirm Your Email - FleetFlow", body, ct);
         }
 
         public async Task<Result> SendPasswordResetEmailAsync(string email, string name, string token, CancellationToken ct = default)
         {
             var body = GetResetPasswordHtml(name, token);
-            return await SendEmailAsync(email, "Reset Password - SLFMS", body, ct);
+            return await SendEmailAsync(email, "Reset Password - FleetFlow", body, ct);
         }
 
         public async Task<Result> SendEmailChangeWarningAsync(string email, string name, CancellationToken ct = default)
         {
             var body = GetEmailChangeWarningHtml(name);
-            return await SendEmailAsync(email, "Security Alert: Email Change Requested - SLFMS", body, ct);
+            return await SendEmailAsync(email, "Security Alert: Email Change Requested - FleetFlow", body, ct);
         }
 
         public async Task<Result> SendEmailChangeConfirmationAsync(string email, string name, string link, CancellationToken ct = default)
         {
             var body = GetEmailChangeConfirmationHtml(name, link);
-            return await SendEmailAsync(email, "Confirm Your New Email Address - SLFMS", body, ct);
+            return await SendEmailAsync(email, "Confirm Your New Email Address - FleetFlow", body, ct);
         }
 
         public async Task<Result> SendActivationReminderEmailAsync(string email, string name, string confirmationLink, CancellationToken ct = default)
         {
             var body = GetActivationReminderHtml(name, confirmationLink);
-            return await SendEmailAsync(email, "Activate Your Account - SLFMS", body, ct);
+            return await SendEmailAsync(email, "Activate Your Account - FleetFlow", body, ct);
         }
 
         private string GetEmailLayout(string content) => $@"
         <div dir='ltr' style='background-color: #121212; color: #ffffff; font-family: ""Segoe UI"", Roboto, Helvetica, Arial, sans-serif; padding: 40px; line-height: 1.6;'>
             <div style='max-width: 600px; margin: 0 auto; background-color: #1e1e1e; border-radius: 16px; overflow: hidden; border: 1px solid #333; box-shadow: 0 10px 30px rgba(0,0,0,0.5);'>
                 <div style='background-color: #FFD700; padding: 30px; text-align: center;'>
-                    <h1 style='color: #000; margin: 0; font-size: 28px; font-weight: 800; letter-spacing: 1px;'>SLFMS</h1>
+                    <h1 style='color: #000; margin: 0; font-size: 28px; font-weight: 800; letter-spacing: 1px;'>FleetFlow</h1>
                     <p style='color: #000; margin: 5px 0 0 0; font-size: 14px; opacity: 0.8;'>Smart Logistics &amp; Fleet Management</p>
                 </div>
         
@@ -133,15 +133,15 @@ namespace Infrastructure.Services
                 </div>
         
                 <div style='background-color: #1a1a1a; padding: 25px; text-align: center; font-size: 12px; color: #666; border-top: 1px solid #222;'>
-                    <p style='margin: 0;'>This is an automated security notification from SLFMS.</p>
-                    <p style='margin: 5px 0 0 0;'>© {DateTime.Now.Year} SLFMS Team. Cairo, Egypt.</p>
+                    <p style='margin: 0;'>This is an automated security notification from FleetFlow.</p>
+                    <p style='margin: 5px 0 0 0;'>© {DateTime.Now.Year} FleetFlow Team. Cairo, Egypt.</p>
                 </div>
             </div>
         </div>";
 
         private string GetConfirmationHtml(string name, string link) => GetEmailLayout($@"
         <h2 style='color: #FFD700; margin-top: 0;'>Welcome aboard, {name}!</h2>
-        <p>We're thrilled to have you join SLFMS. Your journey to smarter fleet operations starts here.</p>
+        <p>We're thrilled to have you join FleetFlow. Your journey to smarter fleet operations starts here.</p>
         <p>Please verify your email to activate your account and access your dashboard:</p>
         <div style='text-align: center; margin: 35px 0;'>
             <a href='{link}' style='background: #FFD700; color: #000; padding: 14px 30px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block; font-size: 16px;'>Verify My Account</a>
@@ -153,7 +153,7 @@ namespace Infrastructure.Services
         <h2 style='color: #FFD700; margin-top: 0;'>Account Activation Required</h2>
         <p>Hi {name},</p>
         <p>It looks like you're trying to access your account, but your email address hasn't been verified yet.</p>
-        <p>To ensure your security and enable all <b>SLFMS</b> features, please confirm your email below:</p>
+        <p>To ensure your security and enable all <b>FleetFlow</b> features, please confirm your email below:</p>
         <div style='text-align: center; margin: 35px 0;'>
             <a href='{link}' style='background: #FFD700; color: #000; padding: 14px 30px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block; font-size: 16px; box-shadow: 0 4px 15px rgba(255, 215, 0, 0.2);'>Activate My Account</a>
         </div>
@@ -180,7 +180,7 @@ namespace Infrastructure.Services
         private string GetEmailChangeWarningHtml(string name) => GetEmailLayout($@"
         <h2 style='color: #f44336; margin-top: 0;'>Security Alert!</h2>
         <p>Hi {name},</p>
-        <p>A request was recently made to change the email address associated with your <b>SLFMS</b> account.</p>
+        <p>A request was recently made to change the email address associated with your <b>FleetFlow</b> account.</p>
         <p style='background: #2a2a2a; padding: 15px; border-left: 4px solid #f44336; border-radius: 4px;'>
             <b>If this was NOT you:</b> Please secure your account by changing your password immediately and contacting our support team.
         </p>

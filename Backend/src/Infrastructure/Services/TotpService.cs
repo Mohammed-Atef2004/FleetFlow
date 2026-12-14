@@ -14,7 +14,7 @@ namespace Infrastructure.Services
     /// </summary>
     public sealed class TotpService : ITotpService
     {
-        private const string AppName = "SLFMS";
+        private const string AppName = "FleetFlow";
 
         public string GenerateSecret()
         {

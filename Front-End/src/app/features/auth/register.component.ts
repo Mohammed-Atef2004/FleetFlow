@@ -15,7 +15,7 @@ import { AppIconComponent } from '../../shared/components/app-icon.component';
     <app-auth-layout>
       <div class="auth-head">
         <h2>Create an account</h2>
-        <p>Register as a new SLFMS customer account.</p>
+        <p>Create your FleetFlow customer account.</p>
       </div>
 
       @if (errorMsg()) {

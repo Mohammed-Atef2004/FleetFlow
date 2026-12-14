@@ -12,7 +12,7 @@ import { AuthLayoutComponent } from './auth-layout.component';
     <app-auth-layout>
       <div class="auth-head">
         <h2>{{ isEmailChange() ? 'Confirm Email Change' : 'Confirm Email Address' }}</h2>
-        <p>Verifying your confirmation link with SLFMS...</p>
+        <p>Verifying your confirmation link with FleetFlow...</p>
       </div>
 
       @if (loading()) {

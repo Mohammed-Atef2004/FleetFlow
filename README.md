@@ -1,4 +1,4 @@
-# SLFMS — Smart Logistics & Fleet Management System
+# FleetFlow — Smart Logistics & Fleet Management
 
 ![.NET](https://img.shields.io/badge/.NET-10.0-purple)
 ![C#](https://img.shields.io/badge/C%23-14-blue)
@@ -7,19 +7,26 @@
 ![Tests](https://img.shields.io/badge/Tests-802%20passing-brightgreen)
 ![Observability](https://img.shields.io/badge/Observability-OpenTelemetry-blueviolet)
 
-SLFMS is a full-stack logistics and fleet management system: a .NET 10 API and SQL Server backend with an Angular operations/customer portal, built around enterprise software architecture patterns.
+FleetFlow is a full-stack logistics and fleet management platform for customer shipment requests and day-to-day fleet operations. It combines a .NET 10 API and SQL Server backend with an Angular customer portal and staff control tower.
 
 The system models real-world logistics operations: fleet management, driver lifecycle, shift scheduling, shipment tracking with full route history, warehouse and inventory management, billing, payment processing, insurance claims, and a complete identity layer.
 
 ## Live demo
 
-**[Open the SLFMS live demo](https://smart-logistics.runasp.net)** · [API readiness](https://smart-logistics.runasp.net/health/ready)
+**[Open the FleetFlow live demo](https://fleetflow.runasp.net)** · [API readiness](https://fleetflow.runasp.net/health/ready)
 
-The hosted demo includes the customer portal and staff operations workspace in one application. Sign in with the shared sample account using **Use demo account**, or register a new customer account to explore shipments and packages. Staff workflows cover fleet, drivers, shifts, dispatch, warehouse, billing, and claims.
+The live site serves the Angular frontend and .NET API from one HTTPS origin. From the login page, use one of the four **Explore the live demo** role buttons to prefill a shared demo account, or register a customer account and start a new shipment journey.
 
-This is a shared public demo with sample data. Visitors can change demo records, so do not enter real customer information, payment details, or confidential data.
+| Demo role | What to explore |
+| --- | --- |
+| Customer | Create shipments and packages, follow shipment status and route history, view invoices and payment history, and submit or review claims. |
+| Dispatcher | Manage dispatch work, shipment progress, drivers, shifts, fleet availability, and operational exceptions. |
+| Admin | Operate vehicles, drivers, shifts, warehouses, inventory, shipments, invoices, payments, claims, and user records. |
+| Super Admin | Explore the full staff workspace and system administration capabilities. |
 
-The primary goal is to demonstrate practical, production-quality implementation of:
+The seeded driver records are fleet resources managed by staff; drivers do not have a separate sign-in role. Registration creates a Customer account. The shared demo database is disposable and accounts share operational data, so do not enter real customer information, payment details, or confidential data.
+
+The project demonstrates practical implementation of:
 
 - Domain-Driven Design (DDD) with rich Aggregate Roots
 - Vertical Slice Architecture (features own their full stack)
@@ -340,10 +347,11 @@ the owner row.
 
 ### AI Integration
 
-Six analytical capabilities are AI-assisted: maintenance forecasting, fuel
-anomaly detection, claim risk scoring, claim document extraction, inventory
-demand forecasting, and shipment ETA prediction. A fleet assistant answers
-natural-language questions over a read-only snapshot.
+Six analytics capabilities provide deterministic results: maintenance
+forecasting, fuel anomaly detection, claim risk scoring, claim document
+extraction, inventory demand forecasting, and shipment ETA prediction. An
+optional AI provider enriches selected results with explanations, while a fleet
+assistant answers natural-language questions over a read-only snapshot.
 
 The deterministic result is always the source of truth:
 
@@ -354,9 +362,9 @@ The deterministic result is always the source of truth:
 - An optional model call enriches the baseline with a short narrative. Any
   provider, timeout or parsing failure degrades to the deterministic result
   (`aiUsed = false`) instead of failing the request.
-- The model is reached through `IAiService`; `OpenAiService` is the registered
-  implementation and calls the OpenAI chat-completions API over a typed
-  `HttpClient`.
+- The model is reached through `IAiService`; the registered HTTP adapter uses
+  an OpenAI-compatible chat-completions contract, which supports Gemini and
+  other compatible providers through configuration.
 - Model output is treated as untrusted: prompts fence the data, JSON is parsed
   strictly, scores and quantities are clamped, and invalid output falls back.
 - AI is disabled by default (`Ai:Enabled = false`), so the suite and local runs
@@ -508,10 +516,13 @@ Handler
 
 ### Fleet Management
 - Vehicle registration with uniqueness enforcement (plate number)
-- Fuel consumption recording
-- Maintenance scheduling with date and description validation
+- Vehicle detail, lifecycle status and availability tracking
+- Fuel consumption recording with odometer history
+- Maintenance scheduling and maintenance history with validation
 - Vehicle status tracking (Available → InMaintenance → Retired)
-- Soft delete with audit trail
+- Driver records, license status, suspension/reactivation and performance ratings
+- Shift scheduling and lifecycle management, with overlap prevention
+- Soft delete and audit trail for supported operations
 
 ### Driver Management
 - Driver onboarding with license validation
@@ -525,20 +536,17 @@ Handler
 - Lifecycle: Planned → Active → Completed / Cancelled
 
 ### Shipment Management
-- Shipment creation with priority levels (Economy, Standard, Express, Overnight)
-- Package management (weight, dimensions, fragile/refrigeration flags, declared value)
-- Carrier assignment
-- Dispatch with pre-conditions (must have packages + carrier)
-- Route point recording (Transit, CustomsClearance, SortingFacility, OutForDelivery)
-- Status auto-update on route events (e.g. `OutForDelivery` route point → `ShipmentOutForDeliveryEvent`)
-- Delivery confirmation (with receiver name)
-- Delivery failure recording
-- Cancellation with reason
+- Customer shipment requests with pickup/delivery details and priority (Economy, Standard, Express, Overnight)
+- Package creation and editing (weight, dimensions, fragile/refrigeration flags, declared value)
+- Dispatcher carrier assignment and dispatch with business preconditions
+- Shipment status and route history (Transit, Customs Clearance, Sorting Facility, Out for Delivery)
+- Status updates derived from route events, plus delivery confirmation/failure and cancellation reasons
+- Customer shipment tracking and shipment detail view
 
 ### Warehouse Management
 - Warehouse registration with address
 - Storage location management with capacity
-- Item assignment/unassignment to locations
+- Inventory item assignment and unassignment to storage locations
 
 ### Inventory Management
 - Inventory item creation with product info and stock level
@@ -555,6 +563,8 @@ Handler
 - Rejection reasons and descriptions are trimmed and length-bounded
 - Claim approval/payment status is recorded in the workflow; actual claim payouts to a bank account are not integrated
 
+Customers and authorized staff can follow claim review and its recorded payment status. A claim status of payment processed is a logistics workflow record; the demo does not send claim funds to a bank account.
+
 ### Fleet Insights (deterministic first)
 - Predictive maintenance — per-vehicle risk from overdue schedules and odometer readings
 - Fuel anomaly detection — consumption spikes measured against each vehicle's own baseline
@@ -564,9 +574,9 @@ Handler
 - Shipment ETA prediction — predicted delivery date, confidence score and delay risk
 - Fleet assistant — natural-language answers over a read-only fleet snapshot
 
-The forecasts and risk scores use explainable rules and work without an AI provider. An optional LLM can turn fleet snapshots into plain-language summaries and extract fields from an uploaded claim document; it never authorizes or executes operations. Document extraction sends the selected document to the configured provider, so enable it only after reviewing provider privacy/data-retention terms. `aiUsed` reports whether optional model enrichment ran.
+The forecasts and risk scores use explainable rules and work without an AI provider. The optional LLM turns fleet snapshots into plain-language summaries and extracts fields from an uploaded claim document; it never authorizes or executes operations. The hosted FleetFlow demo is configured with Gemini through the OpenAI-compatible provider adapter. Provider quotas and availability apply. Document extraction sends the selected document to that provider, so use synthetic demo documents only and review provider privacy and data-retention terms. `aiUsed` reports whether optional model enrichment ran.
 
-The demo can use OpenAI with `Ai__Enabled=true`, `Ai__ApiKey` stored as a hosting secret, `Ai__BaseUrl=https://api.openai.com/v1`, and `Ai__Model=gpt-4o-mini`. Never place the key in Angular configuration or source control. AI routes are limited to 10 requests per authenticated account per minute; shared public demo personas share that limit.
+Configure another OpenAI-compatible provider with `Ai__Enabled=true`, `Ai__ApiKey` stored as a hosting secret, `Ai__BaseUrl`, and `Ai__Model`. Never put the key in Angular configuration or source control. AI routes are limited to 10 requests per authenticated account per minute; shared public demo personas share that limit.
 
 ### Financial Operations
 - Invoice lifecycle: Draft → Issued → Paid / Cancelled, with Draft-only item edits
@@ -576,6 +586,7 @@ The demo can use OpenAI with `Ai__Enabled=true`, `Ai__ApiKey` stored as a hostin
 - Webhook signatures have a five-minute tolerance; event IDs are persisted for idempotency, and amount/currency/session metadata are checked against the pending payment
 - Expired and failed Checkout sessions are recorded as failed payment attempts; customers can retry from the invoice
 - The manual mock gateway is restricted to Development and Demo and must never be used to accept real money
+- The public demo uses the simulator; no real card charge is taken from a demo payment
 - Payment history and simulated/manual refunds remain available for non-Stripe methods. Stripe refunds are blocked until a provider refund flow exists; local status is never changed to claim that Stripe returned money
 
 Configure `Stripe:SecretKey`, `Stripe:WebhookSecret`, `Stripe:Currency=usd`, `Stripe:SuccessUrl`, and `Stripe:CancelUrl` as hosting secrets/settings. Point success/cancel URLs to the Angular `/payments` page with `checkout=success` and `checkout=cancelled`; the app appends the payment ID and verifies the result through the authenticated API. This first release intentionally supports USD only because invoice currency is not yet modeled. `GET /api/payments/capabilities` reports whether Stripe checkout or the demo simulator is enabled without exposing secrets. Register `POST /api/webhooks/stripe` in Stripe. Use Stripe test keys and test cards before enabling live mode. For real payments the merchant account must be eligible in a Stripe-supported country; a test-mode integration by itself does not enable live settlement. Stripe invoice checkout does not disburse claim payouts or driver payments.
@@ -778,7 +789,7 @@ SLFMS/
 
 ### Public demo on MonsterASP.NET (IIS + SQL Server)
 
-The repository includes a controlled GitHub Actions deployment for a **public demo**, not a customer production service. MonsterASP.NET currently supports .NET 10 and MSSQL, and its Free plan lists one website and one database. This project packages the Angular production build into the API website, so the UI and API use one HTTPS origin and do not need a second hosted website. See MonsterASP.NET's [current .NET 10 hosting details](https://www.monsterasp.net/.NET10-Hosting/), [ASP.NET Core + MSSQL guide](https://help.monsterasp.net/websites/frameworks/aspnet-core-with-mssql), and [GitHub Actions Web Deploy guide](https://help.monsterasp.net/websites/git-deploy/github-actions).
+The public FleetFlow demo is hosted at [`https://fleetflow.runasp.net`](https://fleetflow.runasp.net). The Angular production build is bundled into the ASP.NET website, so UI and API share one HTTPS origin and use the relative `/api` base path. HTTPS and HTTP-to-HTTPS redirect are enabled. The `/health/ready` endpoint reports application and SQL readiness. This is a portfolio demo, not a customer production service. See MonsterASP.NET's [current .NET 10 hosting details](https://www.monsterasp.net/.NET10-Hosting/), [ASP.NET Core + MSSQL guide](https://help.monsterasp.net/websites/frameworks/aspnet-core-with-mssql), and [GitHub Actions Web Deploy guide](https://help.monsterasp.net/websites/git-deploy/github-actions).
 
 #### 1. Create the website and SQL Server database
 
@@ -802,9 +813,9 @@ DataProtection__KeysPath=../private/keys
 Jwt__SecretKey=<unique random value of at least 32 characters>
 Jwt__Issuer=SLFMS-API
 Jwt__Audience=SLFMS-Client
-ApiSettings__ClientBaseUrl=https://<your-monster-site-hostname>
-Cors__AllowedOrigins__0=https://<your-monster-site-hostname>
-AllowedHosts=<your-monster-site-hostname>
+ApiSettings__ClientBaseUrl=https://fleetflow.runasp.net
+Cors__AllowedOrigins__0=https://fleetflow.runasp.net
+AllowedHosts=fleetflow.runasp.net
 ```
 
 Also set the bootstrap administrator values (`Seed__SuperAdmin__Email`, `Seed__SuperAdmin__Username`, `Seed__SuperAdmin__Password`) to strong private values. Do **not** share or publish this administrator account. Configure the public seeded customer account as follows; these credentials are intentionally public and only suitable for the disposable demo database:
@@ -851,13 +862,13 @@ Enable WebDeploy for the website in the MonsterASP.NET Control Panel, then add t
 
 Add a repository **Actions variable** named `MONSTER_DEMO_BASE_URL` with the site's HTTPS URL. The SQL password and app secrets remain configured only in the MonsterASP.NET Control Panel.
 
-After adding all four Web Deploy secrets and the base URL, set the repository Actions variable `MONSTER_DEMO_DEPLOY_ENABLED` to `true`. Pushes to `demo/local-demo-build` will then deploy after all workflow checks pass. Leave it unset/false until the website settings and SQL database are ready; the job is skipped by default. The workflow can also be started manually when GitHub exposes the workflow for the selected branch.
+For automated deployments to FleetFlow, make sure the Web Deploy secrets point to the `fleetflow.runasp.net` website and set `MONSTER_DEMO_BASE_URL=https://fleetflow.runasp.net`. After the website settings and SQL database are ready, setting `MONSTER_DEMO_DEPLOY_ENABLED` to `true` allows pushes to `demo/local-demo-build` to deploy after workflow checks pass. Keep the variable unset/false if those Web Deploy credentials still target another site. The workflow can also be started manually when GitHub exposes it for the selected branch.
 
 #### 4. Deploy and smoke-check
 
 After enabling deployment, push a change to `demo/local-demo-build` (or start the workflow manually when available). The workflow restores, builds and tests the backend and frontend, bundles Angular into the IIS publish output, deploys through Web Deploy, and polls `/health/ready` to verify the app can reach SQL Server. After a successful run, open the site, register a customer account or use the shared demo customer above, and exercise the customer shipment journey.
 
-MonsterASP.NET says its Free plan includes one site with 256 MB RAM and one 1 GB database; the API may exceed the free site's memory under load and the provider can recycle the app pool at its limit. Treat this as a small portfolio demo. Check the provider's [current plan limits](https://www.monsterasp.net/.NET10-Hosting/) before choosing the plan, and monitor its resource usage. This hosting arrangement is not a production service: it has no real email delivery, no distributed Redis, no multi-instance guarantees, and no configured live payment credentials. Stripe Checkout is implemented in the application, but actual collection stays unavailable until an eligible merchant account and signed webhook are configured.
+Hosting resource limits depend on the current plan and may trigger application-pool recycling under load; check the provider's [current plan limits](https://www.monsterasp.net/.NET10-Hosting/) and monitor usage. This hosting arrangement is not a production service: it has no real email delivery, no distributed Redis or multi-instance guarantees, and no configured live payment credentials. Stripe Checkout and signed webhook handling are implemented, but live collection is unavailable until an eligible merchant account and webhook are configured. The public demo uses simulated payments only.
 
 ### Clone
 
@@ -889,9 +900,9 @@ dotnet user-secrets set "Seed:SuperAdmin:Email" "admin@slfms.local"
 dotnet user-secrets set "Seed:SuperAdmin:Username" "superadmin"
 dotnet user-secrets set "Seed:SuperAdmin:Password" "<strong-password>"
 
-# Optional: enable AI enrichment (OpenAI). Disabled by default.
+# Optional: enable AI enrichment with an OpenAI-compatible provider. Disabled by default.
 dotnet user-secrets set "Ai:Enabled" "true"
-dotnet user-secrets set "Ai:ApiKey" "<openai-api-key>"
+dotnet user-secrets set "Ai:ApiKey" "<provider-api-key>"
 
 # Optional: share the token blacklist across instances / restarts.
 dotnet user-secrets set "Redis:ConnectionString" "localhost:6379"
@@ -1102,7 +1113,7 @@ The Angular app has its own **Vitest suite of 94 tests across 21 files** (`npm t
 - 29 business rules
 - 36 value objects
 - CQRS with 10 vertical slices
-- Six AI-assisted analytics features plus a fleet assistant, all deterministic-first with optional OpenAI enrichment
+- Six deterministic-first analytics features plus a read-only fleet assistant, with optional Gemini/OpenAI-compatible narrative enrichment
 - Full authentication stack (JWT + Refresh Tokens + TOTP 2FA + token blacklisting)
 - Opt-in startup seeder for identity roles and the first SuperAdmin (config-driven, no default password)
 - Opt-in demo business-data seeder (warehouses, inventory history, vehicles, drivers, shifts, shipments, invoices, payments and claims) that only runs on an empty database
@@ -1140,7 +1151,7 @@ The project is a functional development/demo system. Production readiness depend
 ### Roadmap and remaining work
 
 - **Done in this increment** — Stripe Checkout initiation, signature-verified and idempotent webhooks, payment ownership/amount checks, expiry/failure handling, audit log query UI, optional-AI product explanation, and documented single-origin Angular/API deployment packaging
-- **Demo deployment status** — the public demo is live at [`https://smart-logistics.runasp.net`](https://smart-logistics.runasp.net). The Angular app and API share the MonsterASP website; `/health/ready` reports `Healthy`, and the login and customer registration routes load. GitHub Actions run [49322563099](https://github.com/Mohammed-Atef2004/Smart-Logistics-Fleet-Management-System/actions/runs/49322563099) completed successfully for `eafdf56`. This is a public demo, not a production service for real customer data or live payments
+- **Live FleetFlow demo** — [`https://fleetflow.runasp.net`](https://fleetflow.runasp.net). Angular and the .NET API share one MonsterASP site; HTTPS redirects are enabled, `/health/ready` reports `Healthy`, and the customer login/registration journey works. The login page offers Customer, Dispatcher, Admin and Super Admin demo-role buttons. The hosted AI narrative integration is configured through Gemini. This is a public, shared demo—not a service for real customer data or live payments.
 - **Before accepting live payments** — configure eligible Stripe merchant credentials on the host, verify test and live webhooks, decide refund policy, add reconciliation/alerts, and complete provider-account review
 - **Before a multi-instance production launch** — outbox leasing/locking and retention, refresh-token families/multi-device revocation, distributed rate limiting, production telemetry/alerts and recovery drills
 - **Keep deferred until scale requires them** — broker-backed event consumers, SignalR, a separate denormalized read database, trip optimization solver, and scheduled reporting. Current transactional outbox and SQL projections fit a single-site demo without operating extra infrastructure

@@ -15,7 +15,7 @@ describe('parseApiError', () => {
   });
 
   it('explains a network error (status 0)', () => {
-    expect(parseApiError(httpError(0, null))).toContain('Cannot reach the SLFMS API');
+    expect(parseApiError(httpError(0, null))).toContain('Cannot reach the FleetFlow API');
   });
 
   it('flattens a validation ProblemDetails errors dictionary', () => {
