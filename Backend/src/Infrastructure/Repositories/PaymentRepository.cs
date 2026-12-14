@@ -41,6 +41,14 @@ public class PaymentRepository : IPaymentRepository
             .FirstOrDefaultAsync(p => p.InvoiceId == id, cancellationToken);
     }
 
+    public Task<Payment?> GetPendingByInvoiceIdAsync(Guid invoiceId, CancellationToken cancellationToken = default)
+    {
+        var id = new InvoiceId(invoiceId);
+        return _context.Payments.FirstOrDefaultAsync(
+            p => p.InvoiceId == id && p.Status == PaymentStatus.Pending,
+            cancellationToken);
+    }
+
     public async Task<List<Payment>> GetByStatusAsync(
         PaymentStatus status,
         CancellationToken cancellationToken = default)

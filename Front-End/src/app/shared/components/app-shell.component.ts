@@ -521,7 +521,7 @@ export class AppShellComponent {
       label: 'Overview',
       items: [
         { label: 'Control Tower', route: '/dashboard', icon: 'dashboard' },
-        { label: 'AI Operations', route: '/ai', icon: 'shield' }
+        { label: 'Fleet Insights', route: '/ai', icon: 'shield' }
       ]
     },
     {
@@ -552,7 +552,8 @@ export class AppShellComponent {
       label: 'Account & Admin',
       items: [
         { label: 'Profile & 2FA', route: '/profile', icon: 'user' },
-        { label: 'Admin Users', route: '/admin/users', icon: 'settings', adminOnly: true }
+        { label: 'Admin Users', route: '/admin/users', icon: 'settings', adminOnly: true },
+        { label: 'Audit Trail', route: '/admin/audit-logs', icon: 'shield', adminOnly: true }
       ]
     }
   ];

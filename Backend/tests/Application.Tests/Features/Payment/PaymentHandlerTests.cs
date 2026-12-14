@@ -106,6 +106,22 @@ public class PaymentHandlerTests
     }
 
     [Fact]
+    public async Task Process_AmountThatDiffersFromInvoice_Should_RejectBeforeGateway()
+    {
+        var invoice = IssuedInvoice();
+        _invoiceRepo.Seed(invoice);
+        var gateway = new FakePaymentGateway();
+        var handler = new ProcessPaymentHandler(_paymentRepo, _invoiceRepo, gateway, _uow);
+
+        var result = await handler.Handle(CashCommand(invoice.Id.Id, 99m), CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be(PaymentErrors.AmountDoesNotMatchInvoice);
+        gateway.Calls.Should().Be(0);
+        _paymentRepo.Added.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Process_GatewayFailure_Should_PersistFailedPayment_AndReturnFailure()
     {
         var invoice = IssuedInvoice();
@@ -195,6 +211,23 @@ public class PaymentHandlerTests
         result.IsFailure.Should().BeTrue();
         result.Error.Should().Be(PaymentErrors.CannotRefundUnprocessed);
         payment.Status.Should().Be(PaymentStatus.Pending);
+        _uow.SaveCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Refund_StripePayment_Should_RejectUntilProviderRefundIsIntegrated()
+    {
+        var method = PaymentMethod.Create("Online", "Stripe").Value;
+        var payment = Payment.Create(new InvoiceId(Guid.NewGuid()), 100m, method).Value;
+        payment.Process("pi_test_refund");
+        _paymentRepo.Seed(payment);
+        var handler = new RefundPaymentCommandHandler(_paymentRepo, _uow);
+
+        var result = await handler.Handle(new RefundPaymentCommand(payment.Id.Value), CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be(PaymentErrors.ProviderRefundUnavailable);
+        payment.Status.Should().Be(PaymentStatus.Processed);
         _uow.SaveCount.Should().Be(0);
     }
 

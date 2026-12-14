@@ -57,6 +57,9 @@ public sealed class ProcessPaymentHandler
         if (methodResult.IsFailure)
             return Result<Guid>.Failure(methodResult.Error);
 
+        if (command.Amount != invoice.TotalPrice)
+            return Result<Guid>.Failure(PaymentErrors.AmountDoesNotMatchInvoice);
+
         var paymentResult = Payment.Create(invoice.Id, command.Amount, methodResult.Value);
 
         if (paymentResult.IsFailure)

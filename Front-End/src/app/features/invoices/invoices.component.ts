@@ -12,6 +12,7 @@ import { AppIconComponent } from '../../shared/components/app-icon.component';
 import { PaginationComponent } from '../../shared/components/pagination.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge.component';
 import { TableSkeletonComponent } from '../../shared/components/table-skeleton.component';
+import { PaymentsService } from '../../core/services/api/payments.service';
 
 @Component({
   selector: 'app-invoices',
@@ -95,7 +96,15 @@ import { TableSkeletonComponent } from '../../shared/components/table-skeleton.c
                       >
                         Pay
                       </a>
+                      } @else if (statusName(inv.status) === 'Issued') {
+                        @if (stripeCheckoutAvailable()) {
+                          <button type="button" class="btn btn-sm btn-primary" (click)="checkout(extractId(inv.id))">Pay securely</button>
+                        }
+                        <a [routerLink]="['/payments']" [queryParams]="{ invoiceId: extractId(inv.id) }" class="btn btn-sm btn-secondary">History</a>
                       } @else {
+                        @if (statusName(inv.status) === 'Issued' && !stripeCheckoutAvailable()) {
+                          <span class="muted">Checkout disabled</span>
+                        }
                         <a [routerLink]="['/payments']" [queryParams]="{ invoiceId: extractId(inv.id) }" class="btn btn-sm btn-secondary">Payment history</a>
                       }
                     </div>
@@ -162,8 +171,14 @@ export class InvoicesComponent implements OnInit {
   readonly totalCount = signal(0);
   readonly pageSize = 20;
   readonly extractId = extractId;
+  private readonly payments = inject(PaymentsService);
+  readonly stripeCheckoutAvailable = signal(false);
 
   ngOnInit(): void {
+    this.payments.getCapabilities().subscribe({
+      next: (capabilities) => this.stripeCheckoutAvailable.set(capabilities.stripeCheckoutAvailable),
+      error: () => this.stripeCheckoutAvailable.set(false)
+    });
     this.load();
     if (this.auth.userRole() !== 'Customer') {
       this.shipmentsApi.getAll().subscribe({ next: (items) => this.shipments.set(items), error: () => {} });
@@ -223,5 +238,12 @@ export class InvoicesComponent implements OnInit {
   statusName(status: InvoiceStatus | string): string {
     if (typeof status === 'string') return status;
     return InvoiceStatus[status] ?? String(status);
+  }
+
+  checkout(invoiceId: string): void {
+    this.payments.startInvoiceCheckout(invoiceId).subscribe({
+      next: ({ checkoutUrl }) => window.location.assign(checkoutUrl),
+      error: (err) => this.toast.error('Checkout unavailable', parseApiError(err))
+    });
   }
 }

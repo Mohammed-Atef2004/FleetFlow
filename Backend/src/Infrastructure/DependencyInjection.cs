@@ -11,6 +11,9 @@ using Domain.Payments;
 using Domain.Users;
 using Domain.Vehicles;
 using Domain.Warehouse;
+using Application.Features.Audit;
+using Application.Common.Payments;
+using Infrastructure.Payments;
 using Infrastructure.Identity;
 using Infrastructure.Persistence.Repositories;
 using Infrastructure.Persistence.Data;
@@ -52,6 +55,7 @@ namespace Infrastructure.Persistence
             // outbox rows in the same transaction; this worker replays them.
             services.Configure<OutboxOptions>(configuration.GetSection(OutboxOptions.SectionName));
             services.AddHostedService<OutboxProcessor>();
+            services.Configure<StripeSettings>(configuration.GetSection(StripeSettings.SectionName));
 
             // Settings used by infrastructure services (bound once, injected via IOptions)
             services.Configure<Application.Common.Settings.EmailSettings>(
@@ -66,6 +70,7 @@ namespace Infrastructure.Persistence
             services.AddScoped<IInvoiceRepository, InvoiceRepository>();
             services.AddScoped<IClaimRepository,ClaimRepository>();
             services.AddScoped<IPaymentRepository,PaymentRepository>();
+            services.AddScoped<IAuditLogReadRepository, AuditLogReadRepository>();
             services.AddScoped<IDriverRepository, DriverRepository>();
             services.AddScoped<IShiftRepository, ShiftRepository>();
             services.AddScoped<IShipmentRepository, ShipmentRepository>();
@@ -74,6 +79,11 @@ namespace Infrastructure.Persistence
             services.AddScoped<IVehicleUniquenessChecker, VehicleUniquenessChecker>();
             services.AddScoped<IDriverUniquenessChecker, DriverUniquenessChecker>();
             services.AddScoped<IPaymentGateway, MockPaymentGateway>();
+            services.AddHttpClient<IStripePaymentService, StripePaymentService>(client =>
+            {
+                client.BaseAddress = new Uri("https://api.stripe.com/");
+                client.Timeout = TimeSpan.FromSeconds(20);
+            });
 
             // OpenAI-compatible client. The typed client is registered even when
             // Ai:Enabled is false; the service then returns Ai.NotConfigured

@@ -5,6 +5,7 @@ using Application.Features.Inventory.Queries.DemandForecast;
 using Application.Features.Shipment.Queries.PredictEta;
 using Application.Features.Vehicle.Queries.FuelAnomalies;
 using Application.Features.Vehicle.Queries.MaintenanceForecast;
+using Application.Common.Ai;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -21,9 +22,20 @@ namespace API.Controllers;
 [Route("api/ai")]
 public sealed class AiController : ApiController
 {
-    public AiController(ISender sender) : base(sender)
+    private readonly IAiService _aiService;
+
+    public AiController(ISender sender, IAiService aiService) : base(sender)
     {
+        _aiService = aiService;
     }
+
+    [HttpGet("status")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public IActionResult GetStatus() => Ok(new
+    {
+        baselineAnalyticsAvailable = true,
+        optionalAiNarrativeAvailable = _aiService.IsConfigured
+    });
 
     [HttpGet("maintenance-forecast")]
     [ProducesResponseType(typeof(MaintenanceForecastDto), StatusCodes.Status200OK)]

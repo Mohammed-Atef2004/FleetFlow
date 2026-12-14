@@ -4,11 +4,16 @@ using Application.Payments.Commands.ProcessPayment;
 using Application.Payments.Commands.RefundPayment;
 using Application.Features.Users;
 using Application.Features.Users.Services;
+using Application.Features.Payments.Commands.StartCheckout;
+using Application.Common.Payments;
 using Domain.SharedKernel;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Options;
 using System.Security.Claims;
+using System.Text.Json;
 
 namespace API.Controllers;
 
@@ -18,11 +23,23 @@ namespace API.Controllers;
 public sealed class PaymentsController : ApiController
 {
     private readonly IAuditService _audit;
+    private readonly IWebHostEnvironment _environment;
+    private readonly StripeSettings _stripeSettings;
     private Guid CurrentUserId => Guid.Parse(User.FindFirstValue("domain_user_id")!);
-    public PaymentsController(ISender sender, IAuditService audit) : base(sender)
+    public PaymentsController(ISender sender, IAuditService audit, IWebHostEnvironment environment,
+        IOptions<StripeSettings> stripeSettings) : base(sender)
     {
         _audit = audit;
+        _environment = environment;
+        _stripeSettings = stripeSettings.Value;
     }
+
+    [HttpGet("capabilities")]
+    public IActionResult GetCapabilities() => Ok(new
+    {
+        stripeCheckoutAvailable = _stripeSettings.IsConfigured,
+        demoSimulatorAvailable = _environment.IsDevelopment() || _environment.IsEnvironment("Demo")
+    });
 
     // =========================================================
     // PROCESS PAYMENT
@@ -33,6 +50,9 @@ public sealed class PaymentsController : ApiController
         [FromBody] ProcessPaymentCommand command,
         CancellationToken ct)
     {
+        if (!_environment.IsDevelopment() && !_environment.IsEnvironment("Demo"))
+            return Conflict(new { error = "Manual payment simulation is available only in Demo or Development." });
+
         var result = await _sender.Send(command, ct);
 
         if (result.IsFailure)
@@ -41,6 +61,16 @@ public sealed class PaymentsController : ApiController
         await this.AuditSuccessAsync(_audit, result.Value, "Payment", AuditActions.PaymentProcessed, ct);
 
         return Created($"/api/payments/{result.Value}", new { id = result.Value });
+    }
+
+    [HttpPost("invoices/{invoiceId:guid}/checkout")]
+    [Authorize(Roles = "Customer")]
+    public async Task<IActionResult> StartInvoiceCheckout(Guid invoiceId, CancellationToken ct)
+    {
+        var result = await _sender.Send(new StartInvoiceCheckoutCommand(invoiceId, CurrentUserId), ct);
+        if (result.IsFailure) return HandleFailure(result);
+        await this.AuditSuccessAsync(_audit, result.Value.PaymentId, "Payment", "Payment.CheckoutStarted", ct);
+        return Ok(result.Value);
     }
 
     // =========================================================
@@ -83,5 +113,38 @@ public sealed class PaymentsController : ApiController
             new GetPaymentHistoryQuery(invoiceId, status, pageNumber, pageSize, User.IsInRole("Customer") ? CurrentUserId : null), ct);
 
         return result.IsSuccess ? Ok(result.Value) : HandleFailure(result);
+    }
+}
+
+[ApiController]
+[AllowAnonymous]
+[Route("api/webhooks/stripe")]
+public sealed class StripeWebhookController : ControllerBase
+{
+    private readonly IStripePaymentService _stripe;
+    public StripeWebhookController(IStripePaymentService stripe) => _stripe = stripe;
+
+    [HttpPost]
+    [RequestSizeLimit(1024 * 1024)]
+    public async Task<IActionResult> Receive(CancellationToken cancellationToken)
+    {
+        if (!Request.Headers.TryGetValue("Stripe-Signature", out var signature))
+            return BadRequest(new { error = "Missing Stripe signature." });
+        using var reader = new StreamReader(Request.Body);
+        var payload = await reader.ReadToEndAsync(cancellationToken);
+        try
+        {
+            return await _stripe.HandleWebhookAsync(payload, signature.ToString(), cancellationToken)
+                ? Ok()
+                : BadRequest(new { error = "Invalid or unmatched Stripe event." });
+        }
+        catch (InvalidOperationException)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = "Payment webhook is not configured." });
+        }
+        catch (JsonException)
+        {
+            return BadRequest(new { error = "Invalid Stripe event payload." });
+        }
     }
 }

@@ -524,6 +524,12 @@ namespace API
             if (!builder.Environment.IsProduction())
                 return;
 
+            var stripe = configuration.GetSection(Application.Common.Payments.StripeSettings.SectionName)
+                .Get<Application.Common.Payments.StripeSettings>();
+            if (stripe is null || !stripe.IsConfigured)
+                throw new InvalidOperationException(
+                    "Production requires Stripe secret/webhook keys, USD currency, and HTTPS success/cancel URLs. Use a supported merchant account and test webhooks before live payments.");
+
             if (email is null || email.IsConsoleDelivery || email.IsDemoDelivery ||
                 string.IsNullOrWhiteSpace(email.Host) ||
                 string.IsNullOrWhiteSpace(email.Email) ||

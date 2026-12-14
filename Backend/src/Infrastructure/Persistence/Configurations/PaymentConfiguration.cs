@@ -35,6 +35,9 @@ namespace Infrastructure.Persistence.Configurations
                 .HasMaxLength(50)
                 .IsRequired();
 
+            builder.Property(p => p.CheckoutSessionId).HasMaxLength(Payment.MaxTransactionReferenceLength);
+            builder.Property(p => p.CheckoutUrl).HasMaxLength(2048);
+
             // PaymentMethod - OwnsOne because it is a value object
             builder.OwnsOne(p => p.Method, method =>
             {
@@ -71,6 +74,7 @@ namespace Infrastructure.Persistence.Configurations
             // Indexes
             builder.HasIndex(p => p.InvoiceId);
             builder.HasIndex(p => p.Status);
+            builder.HasIndex(p => p.CheckoutSessionId).IsUnique().HasFilter("[CheckoutSessionId] IS NOT NULL");
 
             builder.ToTable("Payments");
         }

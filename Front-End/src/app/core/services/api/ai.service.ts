@@ -14,10 +14,19 @@ import {
   ShipmentEtaPredictionDto
 } from '../../models/ai.models';
 
+export interface AiCapabilityStatus {
+  baselineAnalyticsAvailable: boolean;
+  optionalAiNarrativeAvailable: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class AiService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${environment.apiUrl}/ai`;
+
+  getStatus(): Observable<AiCapabilityStatus> {
+    return this.http.get<AiCapabilityStatus>(`${this.baseUrl}/status`);
+  }
 
   getMaintenanceForecast(vehicleId?: string | null): Observable<MaintenanceForecastDto> {
     let params = new HttpParams();

@@ -41,6 +41,12 @@ public sealed class FakePaymentRepository : IPaymentRepository
         => Task.FromResult(_payments.Values
             .FirstOrDefault(p => p.InvoiceId.Id == invoiceId));
 
+    public Task<Payment?> GetPendingByInvoiceIdAsync(
+        Guid invoiceId,
+        CancellationToken cancellationToken = default)
+        => Task.FromResult(_payments.Values.FirstOrDefault(p =>
+            p.InvoiceId.Id == invoiceId && p.Status == PaymentStatus.Pending));
+
     public Task<List<Payment>> GetByStatusAsync(
         PaymentStatus status,
         CancellationToken cancellationToken = default)

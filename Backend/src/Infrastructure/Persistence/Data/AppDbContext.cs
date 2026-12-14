@@ -9,6 +9,7 @@ using Domain.Shipments;
 using Domain.Users;
 using Domain.Vehicles;
 using Domain.Warehouse;
+using Infrastructure.Payments;
 using Infrastructure.Identity;
 using Infrastructure.Persistence.Entities;
 using Infrastructure.Persistence.Outbox;
@@ -47,6 +48,7 @@ namespace Infrastructure.Persistence.Data
         public DbSet<User> DomainUsers { get; set; }
         public DbSet<Invoice> Invoices { get; set; }
         public DbSet<OutboxMessage> OutboxMessages { get; set; }
+        public DbSet<StripeWebhookReceipt> StripeWebhookReceipts { get; set; }
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
         {
         }

@@ -17,6 +17,8 @@ public interface IPaymentRepository
 
     Task<Payment?> GetByInvoiceIdAsync(Guid invoiceId, CancellationToken cancellationToken = default);
 
+    Task<Payment?> GetPendingByInvoiceIdAsync(Guid invoiceId, CancellationToken cancellationToken = default);
+
     Task<List<Payment>> GetByStatusAsync(PaymentStatus status, CancellationToken cancellationToken = default);
 
     Task AddAsync(Payment payment, CancellationToken cancellationToken = default);

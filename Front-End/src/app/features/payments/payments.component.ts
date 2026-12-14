@@ -30,15 +30,15 @@ import { ModalDirective } from '../../shared/directives/modal.directive';
     <div class="page-header">
       <div>
         <h1>{{ auth.userRole() === 'Customer' ? 'My Payment History' : 'Payments' }}</h1>
-        <p>{{ auth.userRole() === 'Customer' ? 'Review payment activity for your invoices.' : 'Process invoice payments, review transaction history, and issue refunds.' }}</p>
+        <p>{{ auth.userRole() === 'Customer' ? 'Review payment activity for your invoices.' : (demoSimulatorAvailable() ? 'Use the demo simulator to explore payment states. It never collects real money.' : 'Review payment history and refunds.') }}</p>
       </div>
       <div class="header-actions">
         <button type="button" class="btn btn-secondary" (click)="load()" [disabled]="loading()">
           <app-icon name="refresh" [size]="15" /> Refresh
         </button>
-        @if (auth.userRole() !== 'Customer') {
+        @if (auth.userRole() !== 'Customer' && demoSimulatorAvailable()) {
         <button type="button" class="btn btn-primary" (click)="showProcess.set(true)">
-          <app-icon name="plus" [size]="15" /> Process Payment
+          <app-icon name="plus" [size]="15" /> Demo Payment Simulator
         </button>
         }
       </div>
@@ -46,6 +46,12 @@ import { ModalDirective } from '../../shared/directives/modal.directive';
 
     @if (errorMsg()) {
       <div class="alert alert-danger">{{ errorMsg() }}</div>
+    }
+
+    @if (checkoutNotice(); as notice) {
+      <div class="alert" [class.alert-success]="notice.kind === 'success'" [class.alert-info]="notice.kind === 'info'" [class.alert-warning]="notice.kind === 'warning'">
+        {{ notice.text }}
+      </div>
     }
 
     <div class="card">
@@ -111,7 +117,7 @@ import { ModalDirective } from '../../shared/directives/modal.directive';
                       <button type="button" class="btn btn-sm btn-secondary" (click)="viewDetails(p.id)">
                         Details
                       </button>
-                        @if (auth.userRole() !== 'Customer' && p.status === 'Processed') {
+                        @if (auth.userRole() !== 'Customer' && p.status === 'Processed' && p.paymentMethodType !== 'Online') {
                         <button type="button" class="btn btn-sm btn-danger" (click)="refund(p.id)">
                           Refund
                         </button>
@@ -140,18 +146,19 @@ import { ModalDirective } from '../../shared/directives/modal.directive';
         <div
           class="modal-panel"
           appModal
-          appModalTitle="Process Payment"
+          appModalTitle="Demo Payment Simulator"
           (closed)="showProcess.set(false)"
           (click)="$event.stopPropagation()"
         >
           <div class="modal-header">
-            <h3>Process Payment</h3>
+            <h3>Demo Payment Simulator</h3>
             <button type="button" class="btn btn-ghost btn-sm" (click)="showProcess.set(false)">
               <app-icon name="x" [size]="16" />
             </button>
           </div>
           <form (ngSubmit)="submitPayment()">
             <div class="modal-body form-grid">
+              <div class="alert alert-warning form-field full">This simulates a payment outcome for demonstration only. No card is charged and no money moves.</div>
               <div class="form-field full">
                 <label>Invoice ID (UUID)</label>
                 <input name="invoiceId" required [(ngModel)]="payForm.invoiceId" class="mono" />
@@ -244,6 +251,8 @@ export class PaymentsComponent implements OnInit {
   readonly pageSize = 20;
   readonly showProcess = signal(false);
   readonly selectedDetails = signal<PaymentDetailsDto | null>(null);
+  readonly checkoutNotice = signal<{ kind: 'success' | 'info' | 'warning'; text: string } | null>(null);
+  readonly demoSimulatorAvailable = signal(false);
 
   payForm: {
     invoiceId: string;
@@ -260,9 +269,31 @@ export class PaymentsComponent implements OnInit {
   };
 
   ngOnInit(): void {
+    this.api.getCapabilities().subscribe({
+      next: (capabilities) => this.demoSimulatorAvailable.set(capabilities.demoSimulatorAvailable),
+      error: () => this.demoSimulatorAvailable.set(false)
+    });
     const qp = this.route.snapshot.queryParamMap;
     const inv = qp.get('invoiceId');
     const amt = qp.get('amount');
+    const checkoutState = qp.get('checkout');
+    const paymentId = qp.get('paymentId');
+    if (checkoutState === 'cancelled') {
+      this.checkoutNotice.set({ kind: 'warning', text: 'Checkout was cancelled. No successful payment was recorded.' });
+    } else if (checkoutState === 'success' && paymentId && this.auth.userRole() === 'Customer') {
+      this.api.getById(paymentId).subscribe({
+        next: (payment) => {
+          if (payment.status === 'Processed') {
+            this.checkoutNotice.set({ kind: 'success', text: 'Payment confirmed. Your invoice is paid.' });
+          } else if (payment.status === 'Failed') {
+            this.checkoutNotice.set({ kind: 'warning', text: 'The payment provider reported a failed payment. You can retry from the invoice.' });
+          } else {
+            this.checkoutNotice.set({ kind: 'info', text: 'Checkout returned successfully. We are waiting for secure provider confirmation; refresh this page shortly.' });
+          }
+        },
+        error: () => this.checkoutNotice.set({ kind: 'info', text: 'Checkout returned successfully. Payment status is being verified; refresh this page shortly.' })
+      });
+    }
     if (inv && this.auth.userRole() !== 'Customer') {
       this.payForm.invoiceId = inv;
       this.payForm.amount = Number(amt || 0);
@@ -326,7 +357,7 @@ export class PaymentsComponent implements OnInit {
         next: () => {
           this.submitting.set(false);
           this.showProcess.set(false);
-          this.toast.success('Payment processed');
+          this.toast.success('Demo payment simulated');
           this.load();
         },
         error: (err) => {

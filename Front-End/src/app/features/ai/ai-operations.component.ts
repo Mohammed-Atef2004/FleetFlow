@@ -33,18 +33,31 @@ interface UploadedDocument {
     <div class="page-header">
       <div>
         <div class="page-eyebrow"><app-icon name="shield" [size]="13" /> AI Operations</div>
-        <h1>AI-Enhanced Logistics</h1>
+        <h1>Fleet insights</h1>
         <p>
-          Predictive maintenance, fuel anomalies, demand forecasts, ETA prediction, claim risk and
-          document extraction. Every result has a deterministic baseline; AI only adds narrative.
+          Use explainable fleet rules for maintenance risk, fuel anomalies, stock demand, delivery ETA
+          and claim risk. The optional AI provider turns these measured results into plain-language summaries.
         </p>
       </div>
+
       <div class="header-actions">
         <button type="button" class="btn btn-secondary" (click)="refreshActive()" [disabled]="busy()">
           <app-icon name="refresh" [size]="15" /> {{ busy() ? 'Working...' : 'Refresh' }}
         </button>
       </div>
     </div>
+
+    @if (aiNarrativeAvailable() === false) {
+      <div class="alert alert-info">
+        <strong>Rule-based analysis is active.</strong> Forecasts and risk scores work without an AI account.
+        The optional text assistant and summaries need an AI provider key; no AI calls are being made now.
+      </div>
+    } @else if (aiNarrativeAvailable() === true) {
+      <div class="alert alert-success">
+        <strong>AI summaries are connected.</strong> Scores and operational decisions still come from the
+        system's rules; AI only explains them and cannot change shipments, claims, stock, or payments.
+      </div>
+    }
 
     <div class="tab-bar">
       @for (tab of tabs; track tab.id) {
@@ -705,6 +718,7 @@ export class AiOperationsComponent implements OnInit {
   readonly activeTab = signal<AiTab>('assistant');
   readonly busy = signal(false);
   readonly errorMsg = signal('');
+  readonly aiNarrativeAvailable = signal<boolean | null>(null);
 
   readonly assistantQuestion = signal('');
   readonly assistantAnswer = signal<FleetAssistantAnswerDto | null>(null);
@@ -724,6 +738,10 @@ export class AiOperationsComponent implements OnInit {
   readonly extracted = signal<ExtractedClaimDocumentDto | null>(null);
 
   ngOnInit(): void {
+    this.api.getStatus().subscribe({
+      next: (status) => this.aiNarrativeAvailable.set(status.optionalAiNarrativeAvailable),
+      error: () => this.aiNarrativeAvailable.set(false)
+    });
     this.loadMaintenance();
   }
 

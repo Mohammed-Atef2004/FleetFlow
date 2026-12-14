@@ -13,6 +13,7 @@ When `ASPNETCORE_ENVIRONMENT=Production`, the API fails at startup unless all th
 - `Database:AutoMigrate` is false; apply reviewed EF migrations as a controlled release step.
 - Client URL and every CORS origin use HTTPS and are the actual approved public origins.
 - SQL Server uses `Encrypt=True` and `TrustServerCertificate=False` with a valid server certificate.
+- Stripe Checkout secret/webhook keys, USD currency, and HTTPS success/cancel URLs are configured. Use an eligible merchant account and complete test-mode webhook checks before enabling live payments.
 
 Provide secrets through the hosting platform's secret manager. Never commit credentials, connection strings with passwords, JWT keys, SMTP passwords or production data. Use separate least-privilege service identities where supported; do not run the API as SQL `sa`.
 
@@ -21,7 +22,8 @@ Provide secrets through the hosting platform's secret manager. Never commit cred
 - Deploy behind a TLS terminating reverse proxy/load balancer, configure trusted forwarded headers, HTTPS redirection, security headers, request/body limits and DNS.
 - Provision managed SQL Server and Redis with private networking, TLS, firewall rules, monitoring, encryption at rest and tested backup/restore procedures.
 - Configure SMTP credentials and verify registration, confirmation, password reset and email change end to end. Consider a transactional mail provider and delivery/bounce monitoring.
-- Replace the mock payment gateway with a selected provider; implement and verify signed, idempotent webhooks and reconciliation before accepting real payments.
+- Configure Stripe Checkout secrets in the host secret manager, register `/api/webhooks/stripe`, and verify signed webhook retries, failed/expired sessions, success redirects and payment reconciliation in test mode before any live charge. Refund automation and reconciliation alerts remain outstanding.
+- Stripe Checkout currently collects USD invoice payments only. It is not a claim payout, supplier settlement or driver payroll integration; implement a separately authorized payout provider/workflow before representing those as real disbursements.
 - Review demo seeding: keep `Seed:Enabled` and `Seed:DemoData:Enabled` off in production. Provision the initial administrator through a controlled one-time process and rotate bootstrap credentials.
 - Apply migrations from a single release job, inspect generated SQL, take a backup and define a rollback plan. Do not run migrations concurrently from API replicas.
 - Configure OpenTelemetry export, centralized redacted logs, alerts, readiness/liveness probes and incident ownership. Ensure tokens, passwords, confirmation links and sensitive personal data are never logged.

@@ -93,6 +93,8 @@ public sealed class CustomerOwnershipTests
         invoices.RootElement.GetProperty("items")[0].GetProperty("id").GetGuid().Should().Be(firstInvoice);
         (await firstCustomer.Client.GetAsync($"/api/invoices/{draftInvoice}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await firstCustomer.Client.GetAsync($"/api/invoices/{secondInvoice}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await firstCustomer.Client.PostAsync($"/api/payments/invoices/{secondInvoice}/checkout", content: null))
+            .StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await firstCustomer.Client.GetAsync($"/api/invoices/{firstInvoice}")).StatusCode.Should().Be(HttpStatusCode.OK);
 
         using var payments = JsonDocument.Parse(await (await firstCustomer.Client.GetAsync("/api/payments/history?pageNumber=1&pageSize=50")).Content.ReadAsStringAsync());
@@ -157,6 +159,40 @@ public sealed class CustomerOwnershipTests
         (await dispatcher.Client.PutAsJsonAsync($"/api/claims/{Guid.NewGuid()}/approve", new
             { approvedAmount = 1m, currency = "USD" }))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Audit_trail_is_paged_filterable_and_admin_only()
+    {
+        await using var factory = new ApiFactory();
+        var admin = await factory.LoginAsync();
+        var dispatcher = await factory.LoginDispatcherAsync();
+        var customer = await factory.LoginCustomerAsync();
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.AuditLogs.AddRange(
+                AuditLog.Create(Guid.NewGuid(), "Invoice.Issued", "Invoice", Guid.Parse("11111111-1111-1111-1111-111111111111"), "127.0.0.1", true),
+                AuditLog.Create(Guid.NewGuid(), "Claim.Rejected", "Claim", Guid.Parse("22222222-2222-2222-2222-222222222222"), "127.0.0.2", false, "Missing evidence"));
+            await db.SaveChangesAsync();
+        }
+
+        using var all = JsonDocument.Parse(await (await admin.Client.GetAsync("/api/admin/audit-logs?pageNumber=1&pageSize=1"))
+            .Content.ReadAsStringAsync());
+        all.RootElement.GetProperty("totalCount").GetInt32().Should().BeGreaterThanOrEqualTo(2);
+        all.RootElement.GetProperty("items").GetArrayLength().Should().Be(1);
+
+        using var filtered = JsonDocument.Parse(await (await admin.Client.GetAsync(
+            "/api/admin/audit-logs?action=Invoice.Issued&succeeded=true"))
+            .Content.ReadAsStringAsync());
+        filtered.RootElement.GetProperty("totalCount").GetInt32().Should().Be(1);
+        filtered.RootElement.GetProperty("items")[0].GetProperty("entityType").GetString().Should().Be("Invoice");
+
+        (await admin.Client.GetAsync("/api/admin/audit-logs?fromUtc=2030-01-01T00:00:00Z&toUtc=2020-01-01T00:00:00Z"))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await dispatcher.Client.GetAsync("/api/admin/audit-logs")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await customer.Client.GetAsync("/api/admin/audit-logs")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]

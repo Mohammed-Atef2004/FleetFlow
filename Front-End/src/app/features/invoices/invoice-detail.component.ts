@@ -9,6 +9,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { parseApiError } from '../../core/utils/error-parser';
 import { AppIconComponent } from '../../shared/components/app-icon.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge.component';
+import { PaymentsService } from '../../core/services/api/payments.service';
 
 @Component({
   selector: 'app-invoice-detail',
@@ -27,16 +28,19 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge.compo
       <div class="header-actions">
         <button type="button" class="btn btn-primary" (click)="issue()">Issue Invoice</button>
         <button type="button" class="btn btn-danger" (click)="cancel()">Cancel Invoice</button>
-        <a
-          [routerLink]="['/payments']"
-          [queryParams]="{ invoiceId: invoiceId, amount: invoice()?.totalPrice ?? 0 }"
-          class="btn btn-success"
-        >
-          Process Payment
-        </a>
+        <a [routerLink]="['/payments']" [queryParams]="{ invoiceId: invoiceId }" class="btn btn-secondary">Payment history</a>
       </div>
       } @else {
-        <a [routerLink]="['/payments']" [queryParams]="{ invoiceId: invoiceId }" class="btn btn-secondary">Payment history</a>
+        <div class="header-actions">
+          @if (invoice() && statusName(invoice()!.status) === 'Issued') {
+            @if (stripeCheckoutAvailable()) {
+              <button type="button" class="btn btn-primary" (click)="checkout()" [disabled]="submitting()">{{ submitting() ? 'Opening checkout...' : 'Pay securely' }}</button>
+            } @else if (invoice() && statusName(invoice()!.status) === 'Issued') {
+              <span class="muted">Online checkout is not configured for this demo.</span>
+            }
+          }
+          <a [routerLink]="['/payments']" [queryParams]="{ invoiceId: invoiceId }" class="btn btn-secondary">Payment history</a>
+        </div>
       }
     </div>
 
@@ -145,16 +149,22 @@ export class InvoiceDetailComponent implements OnInit {
   private readonly api = inject(InvoicesService);
   readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
+  private readonly payments = inject(PaymentsService);
 
   readonly invoice = signal<InvoiceDetailsDto | null>(null);
   readonly errorMsg = signal('');
   readonly submitting = signal(false);
+  readonly stripeCheckoutAvailable = signal(false);
   readonly extractId = extractId;
 
   invoiceId = '';
   itemForm = { description: '', price: 100, quantity: 1 };
 
   ngOnInit(): void {
+    this.payments.getCapabilities().subscribe({
+      next: (capabilities) => this.stripeCheckoutAvailable.set(capabilities.stripeCheckoutAvailable),
+      error: () => this.stripeCheckoutAvailable.set(false)
+    });
     this.route.paramMap.subscribe((p) => {
       this.invoiceId = p.get('id') ?? '';
       if (this.invoiceId) this.load();
@@ -203,6 +213,17 @@ export class InvoiceDetailComponent implements OnInit {
         this.load();
       },
       error: (err) => this.toast.error('Cancel failed', parseApiError(err))
+    });
+  }
+
+  checkout(): void {
+    this.submitting.set(true);
+    this.payments.startInvoiceCheckout(this.invoiceId).subscribe({
+      next: ({ checkoutUrl }) => window.location.assign(checkoutUrl),
+      error: (err) => {
+        this.submitting.set(false);
+        this.toast.error('Checkout unavailable', parseApiError(err));
+      }
     });
   }
 

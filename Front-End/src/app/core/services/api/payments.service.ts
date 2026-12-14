@@ -9,10 +9,19 @@ import {
   ProcessPaymentRequest
 } from '../../models/api.models';
 
+export interface PaymentCapabilities {
+  stripeCheckoutAvailable: boolean;
+  demoSimulatorAvailable: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class PaymentsService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${environment.apiUrl}/payments`;
+
+  getCapabilities(): Observable<PaymentCapabilities> {
+    return this.http.get<PaymentCapabilities>(`${this.baseUrl}/capabilities`);
+  }
 
   getHistoryPage(
     invoiceId?: string,
@@ -47,6 +56,12 @@ export class PaymentsService {
 
   process(payload: ProcessPaymentRequest): Observable<{ id: string }> {
     return this.http.post<{ id: string }>(`${this.baseUrl}/process`, payload);
+  }
+
+  startInvoiceCheckout(invoiceId: string): Observable<{ paymentId: string; checkoutUrl: string }> {
+    return this.http.post<{ paymentId: string; checkoutUrl: string }>(
+      `${this.baseUrl}/invoices/${invoiceId}/checkout`, {}
+    );
   }
 
   refund(id: string): Observable<void> {
