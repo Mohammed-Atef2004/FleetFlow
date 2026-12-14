@@ -11,6 +11,14 @@ SLFMS is a full-stack logistics and fleet management system: a .NET 10 API and S
 
 The system models real-world logistics operations: fleet management, driver lifecycle, shift scheduling, shipment tracking with full route history, warehouse and inventory management, billing, payment processing, insurance claims, and a complete identity layer.
 
+## Live demo
+
+**[Open the SLFMS live demo](https://smart-logistics.runasp.net)** · [API readiness](https://smart-logistics.runasp.net/health/ready)
+
+The hosted demo includes the customer portal and staff operations workspace in one application. Sign in with the shared sample account using **Use demo account**, or register a new customer account to explore shipments and packages. Staff workflows cover fleet, drivers, shifts, dispatch, warehouse, billing, and claims.
+
+This is a shared public demo with sample data. Visitors can change demo records, so do not enter real customer information, payment details, or confidential data.
+
 The primary goal is to demonstrate practical, production-quality implementation of:
 
 - Domain-Driven Design (DDD) with rich Aggregate Roots
@@ -558,6 +566,8 @@ Handler
 
 The forecasts and risk scores use explainable rules and work without an AI provider. An optional LLM can turn fleet snapshots into plain-language summaries and extract fields from an uploaded claim document; it never authorizes or executes operations. Document extraction sends the selected document to the configured provider, so enable it only after reviewing provider privacy/data-retention terms. `aiUsed` reports whether optional model enrichment ran.
 
+The demo can use OpenAI with `Ai__Enabled=true`, `Ai__ApiKey` stored as a hosting secret, `Ai__BaseUrl=https://api.openai.com/v1`, and `Ai__Model=gpt-4o-mini`. Never place the key in Angular configuration or source control. AI routes are limited to 10 requests per authenticated account per minute; shared public demo personas share that limit.
+
 ### Financial Operations
 - Invoice lifecycle: Draft → Issued → Paid / Cancelled, with Draft-only item edits
 - Line totals (`price × quantity`) and an invoice total derived from them
@@ -602,6 +612,8 @@ All AI endpoints live under `api/ai` and share the deterministic-first contract.
 | `POST` | `api/ai/assistant` | Ask a question about the current fleet snapshot |
 
 The document-extraction endpoint accepts base64 content (`fileName`, `contentType`, `contentBase64`, optional `claimId`) and supports plain text, CSV, JSON, PNG, JPEG and WebP up to 5 MB.
+
+All routes require Dispatcher, Admin or SuperAdmin authorization and share a 10 requests/minute per-account limit to bound usage of the paid provider. Uploaded documents are sent to the configured AI provider for extraction; use synthetic demo documents only.
 
 ---
 
@@ -808,9 +820,19 @@ Seed__DemoDispatcher__Username=demo-dispatcher
 Seed__DemoDispatcher__Password=DemoDispatcher!ChangeMe2026
 Seed__DemoDispatcher__FirstName=Demo
 Seed__DemoDispatcher__LastName=Dispatcher
+Seed__DemoAdmin__Email=demo.admin@slfms.local
+Seed__DemoAdmin__Username=demo-admin
+Seed__DemoAdmin__Password=DemoAdmin!ChangeMe2026
+Seed__DemoAdmin__FirstName=Demo
+Seed__DemoAdmin__LastName=Admin
+Seed__DemoSuperAdmin__Email=demo.superadmin@slfms.local
+Seed__DemoSuperAdmin__Username=demo-superadmin
+Seed__DemoSuperAdmin__Password=DemoSuperAdmin!ChangeMe2026
+Seed__DemoSuperAdmin__FirstName=Demo
+Seed__DemoSuperAdmin__LastName=SuperAdmin
 ```
 
-The seeded demo dispatcher is a shared public operator account and can change operational demo records. Never reuse its password elsewhere. An optional regular Admin can be created with `Seed__DemoAdmin__Email`, `Seed__DemoAdmin__Username`, `Seed__DemoAdmin__Password`, `Seed__DemoAdmin__FirstName`, and `Seed__DemoAdmin__LastName`; keep that account private and enter its password only in the hosting control panel. The SuperAdmin bootstrap account is also private. There is no Driver login role in this application: drivers are fleet records managed by staff accounts, not interactive users.
+All four demo identities (Customer, Dispatcher, Admin and SuperAdmin) are shared public accounts. Their demo passwords are intentionally published in the demo frontend and login page, so never reuse them elsewhere. Admin and SuperAdmin can inspect the staff user list but the API blocks all public demo identities from changing passwords, email, two-factor settings, or user access; admin demo identities cannot change roles, deactivate, reactivate, unlock, or delete accounts. They can still update operational demo records; the shared database is disposable. The separate `Seed__SuperAdmin__*` bootstrap identity remains private and must never be published. There is no Driver login role in this application: drivers are fleet records managed by staff accounts, not interactive users.
 
 Use a random JWT key and keep it private even for the demo. The `Demo` environment is intentionally separate from ASP.NET `Development`: Swagger/developer error pages stay off. It requires the demo mail mode, SQL connection, HTTPS client URL, persistent Data Protection key path, and a demo customer seed before startup. The key path resolves outside the public `wwwroot` directory to MonsterASP.NET's persistent private folder; see its [Data Protection key guidance](https://help.monsterasp.net/websites/configuration/data-protection-keys).
 

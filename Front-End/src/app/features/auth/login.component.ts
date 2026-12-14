@@ -20,13 +20,17 @@ import { environment } from '../../../environments/environment';
           <p>Enter your credentials to access the fleet &amp; logistics dashboard.</p>
         </div>
 
-        @if (demoCredentials; as demo) {
+        @if (demoCredentials?.length) {
           <aside class="demo-notice" aria-label="Public demo account">
-            <strong>Explore the live demo</strong>
-            <p>Shared customer account. Demo data is public and can be changed by visitors. Please don't enter real personal or payment information.</p>
-            <div class="demo-login"><span>Email</span><code>{{ demo.email }}</code></div>
-            <div class="demo-login"><span>Password</span><code>{{ demo.password }}</code></div>
-            <button type="button" class="btn btn-secondary full-btn" (click)="useDemoAccount()">Use demo account</button>
+            <div>
+              <strong>Explore the live demo</strong>
+              <p>Choose a role to explore its journey. These shared accounts can change demo operations; don't enter real customer or payment data.</p>
+            </div>
+            <div class="demo-roles" aria-label="Choose a demo role">
+              @for (account of demoCredentials; track account.email) {
+                <button type="button" class="btn btn-secondary demo-btn" (click)="useDemoAccount(account)">{{ account.label }}</button>
+              }
+            </div>
           </aside>
         }
 
@@ -136,18 +140,28 @@ import { environment } from '../../../environments/environment';
       p { margin: 0; color: var(--text-secondary); font-size: 13.5px; }
     }
     .demo-notice {
-      display: grid;
-      gap: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
       margin: 0 0 18px;
-      padding: 14px;
-      border: 1px solid color-mix(in srgb, var(--accent, #d4a72c) 38%, transparent);
-      border-radius: 10px;
-      background: color-mix(in srgb, var(--accent, #d4a72c) 8%, transparent);
+      padding: 14px 0;
+      border-top: 1px solid var(--border-color);
+      border-bottom: 1px solid var(--border-color);
       font-size: 12px;
-      p { margin: 0; color: var(--text-secondary); line-height: 1.5; }
-      .demo-login { display: flex; justify-content: space-between; gap: 10px; }
-      code { color: var(--text-primary); overflow-wrap: anywhere; }
-      button { margin-top: 4px; }
+      p { margin: 4px 0 0; color: var(--text-secondary); line-height: 1.45; }
+    }
+    .demo-btn {
+      flex: 0 0 auto;
+      min-height: 36px;
+      padding: 0 12px;
+      white-space: nowrap;
+    }
+    .demo-roles {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
     }
     .auth-form {
       display: flex;
@@ -162,6 +176,11 @@ import { environment } from '../../../environments/environment';
     .full-btn {
       width: 100%;
       height: 40px;
+    }
+    @media (max-width: 480px) {
+      .demo-notice { align-items: stretch; flex-direction: column; }
+      .demo-roles { justify-content: flex-start; }
+      .demo-btn { flex: 1 1 calc(50% - 8px); }
     }
     .auth-foot {
       margin-top: 20px;
@@ -192,10 +211,9 @@ export class LoginComponent {
   readonly showPassword = signal(false);
   readonly twoFactorUserId = signal<string | null>(null);
 
-  useDemoAccount(): void {
-    if (!this.demoCredentials) return;
-    this.email = this.demoCredentials.email;
-    this.password = this.demoCredentials.password;
+  useDemoAccount(account: { email: string; password: string }): void {
+    this.email = account.email;
+    this.password = account.password;
   }
 
   submitLogin(): void {

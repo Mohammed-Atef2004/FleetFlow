@@ -23,6 +23,7 @@ using System.Text.Json;
 using System.Threading.RateLimiting;
 using System.Security.Cryptography;
 using API.Middlewares;
+using API.Middleware;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Data.SqlClient;
@@ -318,6 +319,10 @@ namespace API
                 .GetValue("RateLimiting:EmailChange:PermitLimit", 5);
             var emailChangeWindowSeconds = builder.Configuration
                 .GetValue("RateLimiting:EmailChange:WindowSeconds", 60);
+            var aiPermitLimit = builder.Configuration
+                .GetValue("RateLimiting:Ai:PermitLimit", 10);
+            var aiWindowSeconds = builder.Configuration
+                .GetValue("RateLimiting:Ai:WindowSeconds", 60);
 
             builder.Services.AddRateLimiter(options =>
             {
@@ -355,6 +360,25 @@ namespace API
                         {
                             PermitLimit = emailChangePermitLimit,
                             Window = TimeSpan.FromSeconds(emailChangeWindowSeconds),
+                            QueueLimit = 0,
+                            AutoReplenishment = true,
+                        });
+                });
+
+                options.AddPolicy(RateLimitPolicies.Ai, httpContext =>
+                {
+                    // AI is backed by a paid external provider. Public demo
+                    // visitors share seeded accounts, so rate-limit by domain
+                    // user ID to cap spend across all sessions using that role.
+                    var userId = httpContext.User.FindFirst("domain_user_id")?.Value
+                        ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                        ?? "unknown";
+                    return RateLimitPartition.GetFixedWindowLimiter(
+                        partitionKey: userId,
+                        factory: _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = aiPermitLimit,
+                            Window = TimeSpan.FromSeconds(aiWindowSeconds),
                             QueueLimit = 0,
                             AutoReplenishment = true,
                         });
@@ -447,6 +471,11 @@ namespace API
 
             app.UseMiddleware<BlacklistMiddleware>();
 
+            // The public demo staff accounts are shared by all visitors. Keep
+            // user-account administration read-only for those accounts so a
+            // visitor cannot lock out or remove another demo persona.
+            app.UseMiddleware<PublicDemoAccountGuardMiddleware>();
+
             app.UseAuthorization();
 
             app.MapControllers();
@@ -508,11 +537,17 @@ namespace API
                     !configuration.GetValue<bool>("Seed:DemoData:Enabled"))
                     throw new InvalidOperationException("The Demo environment requires Database:AutoMigrate=true and Seed:DemoData:Enabled=true to initialize its disposable demo database.");
 
+                var demoRoles = new[] { "DemoCustomer", "DemoDispatcher", "DemoAdmin", "DemoSuperAdmin" };
                 if (!configuration.GetValue<bool>("Seed:Enabled") ||
-                    string.IsNullOrWhiteSpace(configuration["Seed:DemoCustomer:Email"]) ||
-                    string.IsNullOrWhiteSpace(configuration["Seed:DemoCustomer:Username"]) ||
-                    string.IsNullOrWhiteSpace(configuration["Seed:DemoCustomer:Password"]))
-                    throw new InvalidOperationException("The Demo environment requires an explicitly configured demo customer account.");
+                    demoRoles.Any(role => new[] { "Email", "Username", "Password" }
+                        .Any(field => string.IsNullOrWhiteSpace(configuration[$"Seed:{role}:{field}"]))))
+                    throw new InvalidOperationException("The Demo environment requires configured demo accounts for Customer, Dispatcher, Admin and SuperAdmin.");
+
+                var demoEmails = demoRoles.Select(role => configuration[$"Seed:{role}:Email"]!.Trim());
+                var bootstrapEmail = configuration["Seed:SuperAdmin:Email"]?.Trim();
+                if (demoEmails.Distinct(StringComparer.OrdinalIgnoreCase).Count() != demoRoles.Length ||
+                    (!string.IsNullOrWhiteSpace(bootstrapEmail) && demoEmails.Contains(bootstrapEmail, StringComparer.OrdinalIgnoreCase)))
+                    throw new InvalidOperationException("Each public demo role must have a unique email distinct from the private SuperAdmin bootstrap account.");
 
                 var demoClientUrl = configuration["ApiSettings:ClientBaseUrl"];
                 if (!Uri.TryCreate(demoClientUrl, UriKind.Absolute, out var demoClientUri) || demoClientUri.Scheme != Uri.UriSchemeHttps)

@@ -5,11 +5,12 @@ import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { parseApiError } from '../../core/utils/error-parser';
 import { AuthLayoutComponent } from './auth-layout.component';
+import { AppIconComponent } from '../../shared/components/app-icon.component';
 
 @Component({
   selector: 'app-register',
   standalone: true,
-  imports: [FormsModule, RouterLink, AuthLayoutComponent],
+  imports: [FormsModule, RouterLink, AuthLayoutComponent, AppIconComponent],
   template: `
     <app-auth-layout>
       <div class="auth-head">
@@ -68,9 +69,26 @@ import { AuthLayoutComponent } from './auth-layout.component';
 
         <div class="form-field">
           <label for="password">Password</label>
-          <input id="password" name="password" type="password" required [(ngModel)]="password" />
+          <div class="password-field">
+            <input
+              id="password"
+              name="password"
+              [type]="showPassword() ? 'text' : 'password'"
+              autocomplete="new-password"
+              required
+              [(ngModel)]="password"
+            />
+            <button
+              type="button"
+              class="password-toggle"
+              (click)="showPassword.update((visible) => !visible)"
+              [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+              [attr.aria-pressed]="showPassword()"
+            >
+              <app-icon [name]="showPassword() ? 'eye-off' : 'eye'" [size]="16" />
+            </button>
+          </div>
           <span class="field-hint">Use at least 8 characters. A longer passphrase is recommended.</span>
-
         </div>
 
         <button type="submit" class="btn btn-primary full-btn" [disabled]="loading()">
@@ -90,6 +108,23 @@ import { AuthLayoutComponent } from './auth-layout.component';
       p { margin: 0; color: var(--text-secondary); font-size: 13.5px; }
     }
     .auth-form { display: flex; flex-direction: column; gap: 14px; }
+    .password-field { position: relative; display: flex; align-items: center; }
+    .password-field input { width: 100%; padding-right: 44px; }
+    .password-toggle {
+      position: absolute;
+      right: 4px;
+      width: 36px;
+      height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+    .password-toggle:hover { color: var(--text-primary); background: var(--bg-subtle); }
     .full-btn { width: 100%; height: 40px; }
     .auth-foot { margin-top: 20px; text-align: center; font-size: 13px; color: var(--text-secondary); }
   `]
@@ -131,7 +166,7 @@ export class RegisterComponent {
           }
           this.toast.success('Registration complete', 'Your account is ready — you can sign in now.');
           this.successMsg.set(
-            'Your account is ready. Sign in to continue; if email confirmation is required, use the link sent to your inbox.'
+            'Your account is ready. Sign in to continue.'
           );
         },
         error: (err) => {
