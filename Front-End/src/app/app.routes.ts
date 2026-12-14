@@ -168,6 +168,13 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/admin/admin-users.component').then((m) => m.AdminUsersComponent)
       },
+      {
+        path: 'admin/audit-logs',
+        title: 'Audit trail · SLFMS',
+        canActivate: [roleGuard(['Admin', 'SuperAdmin'])],
+        loadComponent: () =>
+          import('./features/admin/audit-logs.component').then((m) => m.AuditLogsComponent)
+      },
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' }
     ]
   },

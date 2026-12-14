@@ -349,6 +349,9 @@ describe('Frontend-to-Backend API Endpoint Contracts', () => {
     const claims = TestBed.inject(ClaimsService);
     const ai = TestBed.inject(AiService);
 
+    ai.getStatus().subscribe();
+    expect(httpMock.expectOne('/api/ai/status').request.method).toBe('GET');
+
     warehouses.getPage(true, 1, 20).subscribe();
     expect(httpMock.expectOne('/api/warehouses?activeOnly=true&pageNumber=1&pageSize=20').request.method).toBe('GET');
 
@@ -424,11 +427,17 @@ describe('Frontend-to-Backend API Endpoint Contracts', () => {
     payments.getHistoryPage('inv1', 'Processed', 1, 20).subscribe();
     expect(httpMock.expectOne('/api/payments/history?pageNumber=1&pageSize=20&invoiceId=inv1&status=Processed').request.method).toBe('GET');
 
+    payments.getCapabilities().subscribe();
+    expect(httpMock.expectOne('/api/payments/capabilities').request.method).toBe('GET');
+
     payments.getById('pay1').subscribe();
     expect(httpMock.expectOne('/api/payments/pay1').request.method).toBe('GET');
 
     payments.process({ invoiceId: 'inv1', amount: 100, paymentMethodType: 'Cash' }).subscribe();
     expect(httpMock.expectOne('/api/payments/process').request.method).toBe('POST');
+
+    payments.startInvoiceCheckout('inv1').subscribe();
+    expect(httpMock.expectOne('/api/payments/invoices/inv1/checkout').request.method).toBe('POST');
 
     payments.refund('pay1').subscribe();
     expect(httpMock.expectOne('/api/payments/pay1/refund').request.method).toBe('PUT');

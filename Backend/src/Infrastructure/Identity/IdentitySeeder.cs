@@ -53,6 +53,7 @@ public sealed class IdentitySeeder
         await EnsureSuperAdminAsync(ct);
         await EnsureDemoUserAsync(_settings.DemoCustomer, UserRole.Customer, ct);
         await EnsureDemoUserAsync(_settings.DemoDispatcher, UserRole.Dispatcher, ct);
+        await EnsureDemoUserAsync(_settings.DemoAdmin, UserRole.Admin, ct);
     }
 
     private async Task EnsureDemoUserAsync(DemoUserSeedSettings options, UserRole role, CancellationToken ct)

@@ -232,6 +232,16 @@ public sealed class DemoDataSeeder
         var iveco = NewVehicle("GIZ-2098", "Iveco Stralis", 2021, "Diesel");
         var hilux = NewVehicle("CAI-5510", "Toyota Hilux", 2020, "Petrol");
         var man = NewVehicle("ALX-6620", "MAN TGX", 2024, "Diesel");
+        var scania = NewVehicle("CAI-3147", "Scania R450", 2023, "Diesel");
+        var isuzu = NewVehicle("GIZ-8852", "Isuzu NPR", 2022, "Diesel");
+        var hyundai = NewVehicle("ALX-4076", "Hyundai Mighty", 2021, "Diesel");
+        var renault = NewVehicle("CAI-9263", "Renault Trucks T", 2024, "Diesel");
+        var mitsubishi = NewVehicle("GIZ-1735", "Mitsubishi Fuso Canter", 2020, "Diesel");
+        var nissan = NewVehicle("CAI-7038", "Nissan UD Quon", 2022, "Diesel");
+        var jac = NewVehicle("ALX-2509", "JAC N-Series", 2021, "Diesel");
+        var chevrolet = NewVehicle("GIZ-4162", "Chevrolet N300", 2019, "Petrol");
+        var sprinter = NewVehicle("CAI-8314", "Mercedes-Benz Sprinter", 2024, "Diesel");
+        var volvoFmx = NewVehicle("ALX-9451", "Volvo FMX", 2023, "Diesel");
 
         Ok(mercedes.ScheduleMaintenance(
             now.AddDays(1),
@@ -260,7 +270,11 @@ public sealed class DemoDataSeeder
         Ok(man.UpdateStatus(VehicleStatus.InUse), "vehicle status");
         Ok(hilux.Retire(), "retire vehicle");
 
-        var vehicles = new List<VehicleAggregate> { volvo, mercedes, iveco, hilux, man };
+        var vehicles = new List<VehicleAggregate>
+        {
+            volvo, mercedes, iveco, hilux, man, scania, isuzu, hyundai, renault, mitsubishi,
+            nissan, jac, chevrolet, sprinter, volvoFmx
+        };
 
         var fuelReadings = new List<VehicleFuelReading>();
         AddFuelHistory(fuelReadings, volvo.Id.Value, now,
@@ -290,7 +304,24 @@ public sealed class DemoDataSeeder
         var sara = NewDriver("Sara Nabil", "DL-111222333", now.AddMonths(6), "B");
         Ok(sara.Terminate(), "terminate driver");
 
-        var drivers = new List<Driver> { ahmed, mona, omar, sara };
+        var youssef = NewDriver("Youssef Ibrahim", "DL-222333444", now.AddYears(3), "C");
+        Ok(youssef.RecordTripRating(4.9), "driver rating");
+        var farah = NewDriver("Farah Mahmoud", "DL-333444555", now.AddYears(2), "B");
+        Ok(farah.RecordTripRating(4.7), "driver rating");
+        var tarek = NewDriver("Tarek Mostafa", "DL-444555666", now.AddMonths(20), "C");
+        var dina = NewDriver("Dina Ashraf", "DL-555666777", now.AddYears(1), "B");
+        var kareem = NewDriver("Kareem Samir", "DL-666777888", now.AddYears(2), "C");
+        var salma = NewDriver("Salma Hossam", "DL-777888999", now.AddYears(3), "B");
+        var mazen = NewDriver("Mazen Reda", "DL-888999000", now.AddMonths(22), "C");
+        var reem = NewDriver("Reem Fawzy", "DL-999000111", now.AddYears(1), "B");
+        var hany = NewDriver("Hany Adel", "DL-101112131", now.AddYears(2), "C");
+        var laila = NewDriver("Laila Nasser", "DL-141516171", now.AddYears(3), "B");
+
+        var drivers = new List<Driver>
+        {
+            ahmed, mona, omar, sara, youssef, farah, tarek, dina,
+            kareem, salma, mazen, reem, hany, laila
+        };
 
         // ---------- Shifts ----------
         var tomorrowMorning = NewShift(ahmed, now.Date.AddDays(1).AddHours(8), now.Date.AddDays(1).AddHours(16));

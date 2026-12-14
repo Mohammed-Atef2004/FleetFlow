@@ -115,14 +115,7 @@ public sealed class InvoiceController : ApiController
     [Authorize(Roles = "Admin,SuperAdmin")]
     public async Task<IActionResult> Pay(Guid invoiceId, CancellationToken cancellationToken)
     {
-        var result = await _sender.Send(
-            new PayInvoiceCommand(InvoiceId.From(invoiceId)),
-            cancellationToken);
-
-        if (result.IsSuccess)
-            await this.AuditSuccessAsync(_audit, invoiceId, "Invoice", AuditActions.InvoicePaid, cancellationToken);
-
-        return result.IsSuccess ? Ok() : HandleFailure(result);
+        return Conflict(new { error = "Invoices are paid only after confirmed payment-provider webhooks." });
     }
 
     [HttpPost("{invoiceId:guid}/cancel")]

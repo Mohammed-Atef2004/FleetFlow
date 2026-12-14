@@ -161,7 +161,7 @@ public class ApiIntegrationTests
     {
         await using var factory = new ApiFactory(
             useEmailTestSink: true,
-            identityTokenLifespan: TimeSpan.FromSeconds(1));
+            identityTokenLifespan: TimeSpan.FromSeconds(10));
         var client = factory.CreateClient();
         var registration = await client.PostAsJsonAsync("/api/authentication/register", new
         {
@@ -187,7 +187,7 @@ public class ApiIntegrationTests
         forgotPassword.StatusCode.Should().Be(HttpStatusCode.OK);
         var resetQuery = QueryHelpers.ParseQuery(new Uri(emailSink.PasswordResetLink!).Query);
 
-        await Task.Delay(TimeSpan.FromSeconds(2));
+        await Task.Delay(TimeSpan.FromSeconds(11));
 
         var expiredConfirmation = await client.GetAsync(
             "/api/authentication/confirm-email" +

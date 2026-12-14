@@ -18,11 +18,17 @@ namespace Domain.Payments.Errors
         public static readonly Error AmountMustBePositive =
             new("Payment.InvalidAmount", "Payment amount must be greater than zero.");
 
+        public static readonly Error AmountDoesNotMatchInvoice =
+            new("Payment.AmountMismatch", "Payment amount must match the issued invoice total.");
+
         public static readonly Error NotPending =
             new("Payment.NotPending", "Only pending payments can be processed or failed.");
 
         public static readonly Error CannotRefundUnprocessed =
             new("Payment.CannotRefund", "Only processed payments can be refunded.");
+
+        public static readonly Error ProviderRefundUnavailable =
+            new("Payment.ProviderRefundUnavailable", "This payment must be refunded through its payment provider; provider refunds are not enabled yet.");
 
         public static readonly Error InvalidReference =
             new("Payment.InvalidReference", "Transaction reference is required.");

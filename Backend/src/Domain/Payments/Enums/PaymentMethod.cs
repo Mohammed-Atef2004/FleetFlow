@@ -11,7 +11,7 @@ namespace Domain.Payments
     {
         public const int MaxProviderLength = 100;
 
-        private static readonly string[] AllowedTypes = ["CreditCard", "BankTransfer", "Cash"];
+        private static readonly string[] AllowedTypes = ["CreditCard", "BankTransfer", "Cash", "Online"];
 
         public string Type { get; init; } = default!;
         public string? Provider { get; init; }

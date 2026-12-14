@@ -51,6 +51,9 @@ public sealed class RefundPaymentCommandHandler
         if (payment is null)
             return Result.Failure(PaymentErrors.NotFound);
 
+        if (string.Equals(payment.Method.Provider, "Stripe", StringComparison.OrdinalIgnoreCase))
+            return Result.Failure(PaymentErrors.ProviderRefundUnavailable);
+
         var result = payment.Refund();
         if (result.IsFailure)
             return result;

@@ -545,9 +545,9 @@ Handler
 - Lifecycle: Submitted → UnderReview → Approved / Rejected → PaymentProcessed → Closed
 - Approved amount cannot exceed the claimed amount or change currency
 - Rejection reasons and descriptions are trimmed and length-bounded
-- Payment processing on approved claims
+- Claim approval/payment status is recorded in the workflow; actual claim payouts to a bank account are not integrated
 
-### AI-Enhanced Analytics
+### Fleet Insights (deterministic first)
 - Predictive maintenance — per-vehicle risk from overdue schedules and odometer readings
 - Fuel anomaly detection — consumption spikes measured against each vehicle's own baseline
 - Claim risk/fraud scoring — explainable score from amount, customer history, documents and itemisation
@@ -556,18 +556,22 @@ Handler
 - Shipment ETA prediction — predicted delivery date, confidence score and delay risk
 - Fleet assistant — natural-language answers over a read-only fleet snapshot
 
-Every endpoint returns its deterministic result even when the AI provider is disabled; the model only adds a narrative, and `aiUsed` reports whether it was used.
+The forecasts and risk scores use explainable rules and work without an AI provider. An optional LLM can turn fleet snapshots into plain-language summaries and extract fields from an uploaded claim document; it never authorizes or executes operations. Document extraction sends the selected document to the configured provider, so enable it only after reviewing provider privacy/data-retention terms. `aiUsed` reports whether optional model enrichment ran.
 
 ### Financial Operations
 - Invoice lifecycle: Draft → Issued → Paid / Cancelled, with Draft-only item edits
 - Line totals (`price × quantity`) and an invoice total derived from them
-- A payment is only accepted for an issued, unpaid invoice — never a draft or cancelled one
-- Payment processing via a mock gateway (injectable for real gateways), with provider/card validation
-- Failed gateway attempts are persisted with their reason so payment history stays complete
-- Payment refunds, payment history, and invoice state updated through a domain event
+- Customer-owned issued invoices can start a Stripe Checkout session; customers cannot choose or alter the amount
+- Only a verified Stripe webhook can mark an online payment processed and move the invoice to Paid
+- Webhook signatures have a five-minute tolerance; event IDs are persisted for idempotency, and amount/currency/session metadata are checked against the pending payment
+- Expired and failed Checkout sessions are recorded as failed payment attempts; customers can retry from the invoice
+- The manual mock gateway is restricted to Development and Demo and must never be used to accept real money
+- Payment history and simulated/manual refunds remain available for non-Stripe methods. Stripe refunds are blocked until a provider refund flow exists; local status is never changed to claim that Stripe returned money
+
+Configure `Stripe:SecretKey`, `Stripe:WebhookSecret`, `Stripe:Currency=usd`, `Stripe:SuccessUrl`, and `Stripe:CancelUrl` as hosting secrets/settings. Point success/cancel URLs to the Angular `/payments` page with `checkout=success` and `checkout=cancelled`; the app appends the payment ID and verifies the result through the authenticated API. This first release intentionally supports USD only because invoice currency is not yet modeled. `GET /api/payments/capabilities` reports whether Stripe checkout or the demo simulator is enabled without exposing secrets. Register `POST /api/webhooks/stripe` in Stripe. Use Stripe test keys and test cards before enabling live mode. For real payments the merchant account must be eligible in a Stripe-supported country; a test-mode integration by itself does not enable live settlement. Stripe invoice checkout does not disburse claim payouts or driver payments.
 
 ### Audit Trail
-- `AuditLogs` records every authentication and profile action (login, lockout, password/email change, 2FA, admin actions)
+- `AuditLogs` records authentication/profile events and selected business actions; Admins and SuperAdmins can search and page through the audit trail in the application
 - Free-text fields are normalised and capped to the configured column sizes
 - Audit persistence is best-effort and cannot break the audited auth operation
 
@@ -799,11 +803,18 @@ Seed__DemoCustomer__Username=demo-customer
 Seed__DemoCustomer__Password=DemoCustomer!ChangeMe2026
 Seed__DemoCustomer__FirstName=Demo
 Seed__DemoCustomer__LastName=Customer
+Seed__DemoDispatcher__Email=demo.dispatcher@slfms.local
+Seed__DemoDispatcher__Username=demo-dispatcher
+Seed__DemoDispatcher__Password=DemoDispatcher!ChangeMe2026
+Seed__DemoDispatcher__FirstName=Demo
+Seed__DemoDispatcher__LastName=Dispatcher
 ```
+
+The seeded demo dispatcher is a shared public operator account and can change operational demo records. Never reuse its password elsewhere. An optional regular Admin can be created with `Seed__DemoAdmin__Email`, `Seed__DemoAdmin__Username`, `Seed__DemoAdmin__Password`, `Seed__DemoAdmin__FirstName`, and `Seed__DemoAdmin__LastName`; keep that account private and enter its password only in the hosting control panel. The SuperAdmin bootstrap account is also private. There is no Driver login role in this application: drivers are fleet records managed by staff accounts, not interactive users.
 
 Use a random JWT key and keep it private even for the demo. The `Demo` environment is intentionally separate from ASP.NET `Development`: Swagger/developer error pages stay off. It requires the demo mail mode, SQL connection, HTTPS client URL, persistent Data Protection key path, and a demo customer seed before startup. The key path resolves outside the public `wwwroot` directory to MonsterASP.NET's persistent private folder; see its [Data Protection key guidance](https://help.monsterasp.net/websites/configuration/data-protection-keys).
 
-The demo mail mode confirms new registrations to keep visitor onboarding simple and suppresses outbound account emails without logging their links or tokens. Password reset and email-change confirmation cannot reach a real inbox in this mode. Visitors can create their own accounts; the shared seeded customer is for viewing the sample shipment history. Do not enter personal, payment-card, or other real customer data. Demo users share and can change the seeded customer's data, so treat this database as disposable. The app uses in-process token blacklist storage without Redis and is intended for a single demo instance only.
+The demo seeder creates 15 sample vehicles, 14 driver records, and sample operational, shipment, billing, and claims data on a fresh empty database. It intentionally does not overwrite a database that already contains business data. The demo mail mode confirms new registrations to keep visitor onboarding simple and suppresses outbound account emails without logging their links or tokens. Password reset and email-change confirmation cannot reach a real inbox in this mode. Visitors can create their own accounts; the shared seeded customer is for viewing the sample shipment history. Do not enter personal, payment-card, or other real customer data. Demo users share and can change the seeded customer's data, so treat this database as disposable. The app uses in-process token blacklist storage without Redis and is intended for a single demo instance only.
 
 #### 3. Add Web Deploy credentials to GitHub
 
@@ -824,7 +835,7 @@ After adding all four Web Deploy secrets and the base URL, set the repository Ac
 
 After enabling deployment, push a change to `demo/local-demo-build` (or start the workflow manually when available). The workflow restores, builds and tests the backend and frontend, bundles Angular into the IIS publish output, deploys through Web Deploy, and polls `/health/ready` to verify the app can reach SQL Server. After a successful run, open the site, register a customer account or use the shared demo customer above, and exercise the customer shipment journey.
 
-MonsterASP.NET says its Free plan includes one site with 256 MB RAM and one 1 GB database; the API may exceed the free site's memory under load and the provider can recycle the app pool at its limit. Treat this as a small portfolio demo. Check the provider's [current plan limits](https://www.monsterasp.net/.NET10-Hosting/) before choosing the plan, and monitor its resource usage. This hosting arrangement is not a production service: it has no real email delivery, no distributed Redis, no payment provider, and no multi-instance guarantees.
+MonsterASP.NET says its Free plan includes one site with 256 MB RAM and one 1 GB database; the API may exceed the free site's memory under load and the provider can recycle the app pool at its limit. Treat this as a small portfolio demo. Check the provider's [current plan limits](https://www.monsterasp.net/.NET10-Hosting/) before choosing the plan, and monitor its resource usage. This hosting arrangement is not a production service: it has no real email delivery, no distributed Redis, no multi-instance guarantees, and no configured live payment credentials. Stripe Checkout is implemented in the application, but actual collection stays unavailable until an eligible merchant account and signed webhook are configured.
 
 ### Clone
 
@@ -1104,16 +1115,14 @@ The core modules were hardened without changing the monolith / Clean Architectur
 
 The project is a functional development/demo system. Production readiness depends on completing the deployment and operational controls in [the production readiness checklist](docs/PRODUCTION_READINESS.md); passing automated tests alone does not make a production deployment ready.
 
-### Future Work (out of scope for this phase)
+### Roadmap and remaining work
 
-- **Refresh-token reuse detection** — token families, multi-device sessions, and revoke-all-devices
-- **Outbox retention** — scheduled cleanup/archival of processed rows, and a broker-backed dispatcher for out-of-process consumers
-- **Read-model optimisation** — response caching/decorators, explicit filters and projections, and tuned indexes for the analytical queries
-- **Real payment gateway** — replace the mock gateway with a production provider and webhook handling
-- **Message broker** — MassTransit/RabbitMQ for out-of-process event consumers (the outbox already isolates the swap)
-- **Real-time updates** — SignalR/WebSocket notifications for shipment and fleet status
-- **Trip aggregate & route optimization** — first-class trips and an optimisation solver
-- **Reporting** — dashboards and scheduled report generation
+- **Done in this increment** — Stripe Checkout initiation, signature-verified and idempotent webhooks, payment ownership/amount checks, expiry/failure handling, audit log query UI, optional-AI product explanation, and documented single-origin Angular/API deployment packaging
+- **Demo deployment status** — the public demo is live at [`https://smart-logistics.runasp.net`](https://smart-logistics.runasp.net). The Angular app and API share the MonsterASP website; `/health/ready` reports `Healthy`, and the login and customer registration routes load. GitHub Actions run [49322563099](https://github.com/Mohammed-Atef2004/Smart-Logistics-Fleet-Management-System/actions/runs/49322563099) completed successfully for `eafdf56`. This is a public demo, not a production service for real customer data or live payments
+- **Before accepting live payments** — configure eligible Stripe merchant credentials on the host, verify test and live webhooks, decide refund policy, add reconciliation/alerts, and complete provider-account review
+- **Before a multi-instance production launch** — outbox leasing/locking and retention, refresh-token families/multi-device revocation, distributed rate limiting, production telemetry/alerts and recovery drills
+- **Keep deferred until scale requires them** — broker-backed event consumers, SignalR, a separate denormalized read database, trip optimization solver, and scheduled reporting. Current transactional outbox and SQL projections fit a single-site demo without operating extra infrastructure
+- **AI decision** — deterministic, explainable analytics stay available by default; the LLM remains an optional explanation layer and never authorizes or executes fleet, claims, inventory, or payment decisions. This is intentional scope control, not a dependency required for the product to run
 
 ---
 

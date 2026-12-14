@@ -25,6 +25,10 @@ namespace Domain.Payments
 
         public PaymentStatus Status { get; private set; }
 
+        public string? CheckoutSessionId { get; private set; }
+
+        public string? CheckoutUrl { get; private set; }
+
         /// <summary>Null until the payment is processed or failed.</summary>
         public TransactionInfo? Transaction { get; private set; }
 
@@ -63,6 +67,28 @@ namespace Domain.Payments
         // -------------------------
         // Behavior
         // -------------------------
+
+        public Result SetCheckoutSession(string sessionId, string checkoutUrl)
+        {
+            if (Status != PaymentStatus.Pending)
+                return Result.Failure(PaymentErrors.NotPending);
+
+            var normalizedSessionId = sessionId?.Trim();
+            if (string.IsNullOrWhiteSpace(normalizedSessionId) || normalizedSessionId.Length > MaxTransactionReferenceLength)
+                return Result.Failure(PaymentErrors.InvalidReference);
+
+            if (!Uri.TryCreate(checkoutUrl, UriKind.Absolute, out var uri)
+                || uri.Scheme != Uri.UriSchemeHttps
+                || uri.Host != "checkout.stripe.com")
+                return Result.Failure(PaymentErrors.InvalidReference);
+
+            CheckoutSessionId = normalizedSessionId;
+            CheckoutUrl = uri.ToString();
+            Touch();
+            return Result.Success();
+        }
+
+        public void ClearCheckoutUrl() => CheckoutUrl = null;
 
         /// <summary>Called when the payment gateway returns success.</summary>
         public Result Process(string transactionReference)
