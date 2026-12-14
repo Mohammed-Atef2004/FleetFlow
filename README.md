@@ -816,9 +816,19 @@ Seed__DemoDispatcher__Username=demo-dispatcher
 Seed__DemoDispatcher__Password=DemoDispatcher!ChangeMe2026
 Seed__DemoDispatcher__FirstName=Demo
 Seed__DemoDispatcher__LastName=Dispatcher
+Seed__DemoAdmin__Email=demo.admin@slfms.local
+Seed__DemoAdmin__Username=demo-admin
+Seed__DemoAdmin__Password=DemoAdmin!ChangeMe2026
+Seed__DemoAdmin__FirstName=Demo
+Seed__DemoAdmin__LastName=Admin
+Seed__DemoSuperAdmin__Email=demo.superadmin@slfms.local
+Seed__DemoSuperAdmin__Username=demo-superadmin
+Seed__DemoSuperAdmin__Password=DemoSuperAdmin!ChangeMe2026
+Seed__DemoSuperAdmin__FirstName=Demo
+Seed__DemoSuperAdmin__LastName=SuperAdmin
 ```
 
-The seeded demo dispatcher is a shared public operator account and can change operational demo records. Never reuse its password elsewhere. An optional regular Admin can be created with `Seed__DemoAdmin__Email`, `Seed__DemoAdmin__Username`, `Seed__DemoAdmin__Password`, `Seed__DemoAdmin__FirstName`, and `Seed__DemoAdmin__LastName`; keep that account private and enter its password only in the hosting control panel. The SuperAdmin bootstrap account is also private. There is no Driver login role in this application: drivers are fleet records managed by staff accounts, not interactive users.
+All four demo identities (Customer, Dispatcher, Admin and SuperAdmin) are shared public accounts. Their demo passwords are intentionally published in the demo frontend and login page, so never reuse them elsewhere. Admin and SuperAdmin can inspect the staff user list but the API blocks all public demo identities from changing passwords, email, two-factor settings, or user access; admin demo identities cannot change roles, deactivate, reactivate, unlock, or delete accounts. They can still update operational demo records; the shared database is disposable. The separate `Seed__SuperAdmin__*` bootstrap identity remains private and must never be published. There is no Driver login role in this application: drivers are fleet records managed by staff accounts, not interactive users.
 
 Use a random JWT key and keep it private even for the demo. The `Demo` environment is intentionally separate from ASP.NET `Development`: Swagger/developer error pages stay off. It requires the demo mail mode, SQL connection, HTTPS client URL, persistent Data Protection key path, and a demo customer seed before startup. The key path resolves outside the public `wwwroot` directory to MonsterASP.NET's persistent private folder; see its [Data Protection key guidance](https://help.monsterasp.net/websites/configuration/data-protection-keys).
 

@@ -16,6 +16,7 @@ public sealed class SeedSettings
     public DemoUserSeedSettings DemoCustomer { get; set; } = new();
     public DemoUserSeedSettings DemoDispatcher { get; set; } = new();
     public DemoUserSeedSettings DemoAdmin { get; set; } = new();
+    public DemoUserSeedSettings DemoSuperAdmin { get; set; } = new();
 
     public DemoDataSeedSettings DemoData { get; set; } = new();
 }

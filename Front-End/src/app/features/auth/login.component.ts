@@ -20,13 +20,17 @@ import { environment } from '../../../environments/environment';
           <p>Enter your credentials to access the fleet &amp; logistics dashboard.</p>
         </div>
 
-        @if (demoCredentials) {
+        @if (demoCredentials?.length) {
           <aside class="demo-notice" aria-label="Public demo account">
             <div>
               <strong>Explore the live demo</strong>
-              <p>Use the shared sample account. Demo records are visible to visitors; don't enter real customer or payment data.</p>
+              <p>Choose a role to explore its journey. These shared accounts can change demo operations; don't enter real customer or payment data.</p>
             </div>
-            <button type="button" class="btn btn-secondary demo-btn" (click)="useDemoAccount()">Use demo account</button>
+            <div class="demo-roles" aria-label="Choose a demo role">
+              @for (account of demoCredentials; track account.email) {
+                <button type="button" class="btn btn-secondary demo-btn" (click)="useDemoAccount(account)">{{ account.label }}</button>
+              }
+            </div>
           </aside>
         }
 
@@ -153,6 +157,12 @@ import { environment } from '../../../environments/environment';
       padding: 0 12px;
       white-space: nowrap;
     }
+    .demo-roles {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+    }
     .auth-form {
       display: flex;
       flex-direction: column;
@@ -168,8 +178,9 @@ import { environment } from '../../../environments/environment';
       height: 40px;
     }
     @media (max-width: 480px) {
-      .demo-notice { align-items: flex-start; flex-direction: column; }
-      .demo-btn { width: 100%; }
+      .demo-notice { align-items: stretch; flex-direction: column; }
+      .demo-roles { justify-content: flex-start; }
+      .demo-btn { flex: 1 1 calc(50% - 8px); }
     }
     .auth-foot {
       margin-top: 20px;
@@ -200,10 +211,9 @@ export class LoginComponent {
   readonly showPassword = signal(false);
   readonly twoFactorUserId = signal<string | null>(null);
 
-  useDemoAccount(): void {
-    if (!this.demoCredentials) return;
-    this.email = this.demoCredentials.email;
-    this.password = this.demoCredentials.password;
+  useDemoAccount(account: { email: string; password: string }): void {
+    this.email = account.email;
+    this.password = account.password;
   }
 
   submitLogin(): void {
