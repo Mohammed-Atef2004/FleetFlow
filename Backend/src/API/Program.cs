@@ -24,6 +24,8 @@ using System.Threading.RateLimiting;
 using System.Security.Cryptography;
 using API.Middlewares;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Data.SqlClient;
 
 namespace API
 {
@@ -34,6 +36,8 @@ namespace API
             JwtSecurityTokenHandler.DefaultInboundClaimTypeMap.Clear();
 
             var builder = WebApplication.CreateBuilder(args);
+
+            ValidateDeploymentConfiguration(builder);
 
             // Configuration precedence is the framework default: appsettings ?
             // appsettings.{Environment} ? user secrets (Development only, using
@@ -146,6 +150,13 @@ namespace API
             });
 
             builder.Services.AddInfrastructure(builder.Configuration);
+            var dataProtectionKeysPath = builder.Configuration["DataProtection:KeysPath"];
+            if (!string.IsNullOrWhiteSpace(dataProtectionKeysPath))
+            {
+                builder.Services.AddDataProtection()
+                    .SetApplicationName("SLFMS")
+                    .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeysPath));
+            }
             // AddApplication registers MediatR (handlers + pipeline behaviors).
             // Do not call AddMediatR here as well: a second scan registers every
             // notification handler twice, so each domain event runs its side
@@ -438,6 +449,48 @@ namespace API
             }).AllowAnonymous();
 
             app.Run();
+        }
+
+        private static void ValidateDeploymentConfiguration(WebApplicationBuilder builder)
+        {
+            if (!builder.Environment.IsProduction())
+                return;
+
+            var configuration = builder.Configuration;
+            var email = configuration.GetSection("EmailSettings").Get<Application.Common.Settings.EmailSettings>();
+            if (email is null || email.IsConsoleDelivery ||
+                string.IsNullOrWhiteSpace(email.Host) ||
+                string.IsNullOrWhiteSpace(email.Email) ||
+                string.IsNullOrWhiteSpace(email.Password))
+            {
+                throw new InvalidOperationException(
+                    "Production requires EmailSettings:DeliveryMode=Smtp and valid EmailSettings credentials. Console delivery exposes account links in logs and cannot deliver verification or reset mail.");
+            }
+
+            if (string.IsNullOrWhiteSpace(configuration["Redis:ConnectionString"]))
+                throw new InvalidOperationException("Production requires Redis:ConnectionString for shared token revocation state.");
+
+            if (string.IsNullOrWhiteSpace(configuration["DataProtection:KeysPath"]))
+                throw new InvalidOperationException("Production requires DataProtection:KeysPath pointing to durable shared storage.");
+
+            if (configuration.GetValue<bool>("Database:AutoMigrate"))
+                throw new InvalidOperationException("Database:AutoMigrate must be false in Production. Apply reviewed EF migrations as a release step before deploying the API.");
+
+            var clientUrl = configuration["ApiSettings:ClientBaseUrl"];
+            if (!Uri.TryCreate(clientUrl, UriKind.Absolute, out var clientUri) || clientUri.Scheme != Uri.UriSchemeHttps)
+                throw new InvalidOperationException("Production requires ApiSettings:ClientBaseUrl to be an absolute HTTPS URL.");
+
+            var origins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+            if (origins.Length == 0 || origins.Any(origin =>
+                    !Uri.TryCreate(origin, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps))
+                throw new InvalidOperationException("Production requires Cors:AllowedOrigins to contain only approved HTTPS origins.");
+
+            var connectionString = configuration.GetConnectionString("DefaultConnection");
+            if (string.IsNullOrWhiteSpace(connectionString))
+                throw new InvalidOperationException("Production requires ConnectionStrings:DefaultConnection.");
+            var sql = new SqlConnectionStringBuilder(connectionString);
+            if (!sql.Encrypt || sql.TrustServerCertificate)
+                throw new InvalidOperationException("Production SQL connections must enable Encrypt and must not trust an unverified server certificate.");
         }
     }
 }
