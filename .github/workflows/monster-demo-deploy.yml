@@ -1,0 +1,102 @@
+name: Deploy public demo to MonsterASP.NET
+
+on:
+  push:
+    branches:
+      - demo/local-demo-build
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monster-demo-deploy
+  cancel-in-progress: false
+
+jobs:
+  build-test-publish-deploy:
+    if: github.ref == 'refs/heads/demo/local-demo-build' && vars.MONSTER_DEMO_DEPLOY_ENABLED == 'true'
+    runs-on: windows-latest
+    steps:
+      - name: Check out demo branch
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: Front-End/package-lock.json
+
+      - name: Restore backend
+        run: dotnet restore SLFM.sln
+
+      - name: Build backend
+        run: dotnet build SLFM.sln --configuration Release --no-restore
+
+      - name: Test backend
+        run: dotnet test SLFM.sln --configuration Release --no-build
+
+      - name: Install frontend dependencies
+        working-directory: Front-End
+        run: npm ci
+
+      - name: Test frontend
+        working-directory: Front-End
+        run: npm test -- --watch=false
+
+      - name: Build frontend
+        working-directory: Front-End
+        run: npm run build -- --configuration demo
+
+      - name: Bundle Angular into the API website
+        shell: pwsh
+        run: |
+          $sourcePath = Join-Path $env:GITHUB_WORKSPACE 'Front-End/dist/slfms-frontend/browser'
+          $targetPath = Join-Path $env:GITHUB_WORKSPACE 'Backend/src/API/wwwroot'
+          if (-not (Test-Path (Join-Path $sourcePath 'index.html'))) {
+            throw "Angular production output was not found at $sourcePath"
+          }
+          New-Item -ItemType Directory -Path $targetPath -Force | Out-Null
+          Copy-Item -Path (Join-Path $sourcePath '*') -Destination $targetPath -Recurse -Force
+
+      - name: Publish IIS package
+        run: dotnet publish Backend/src/API/API.csproj --configuration Release --no-restore --output ./publish /p:UseAppHost=false
+
+      - name: Deploy to MonsterASP.NET
+        uses: rasmusbuchholdt/simply-web-deploy@2.2.0
+        with:
+          website-name: ${{ secrets.MONSTER_WEBSITE_NAME }}
+          server-computer-name: ${{ secrets.MONSTER_SERVER_URL }}
+          server-username: ${{ secrets.MONSTER_SERVER_USERNAME }}
+          server-password: ${{ secrets.MONSTER_SERVER_PASSWORD }}
+
+      - name: Check live demo and database readiness
+        shell: pwsh
+        env:
+          DEMO_BASE_URL: ${{ vars.MONSTER_DEMO_BASE_URL }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:DEMO_BASE_URL)) {
+            throw 'Set the MONSTER_DEMO_BASE_URL repository variable to the HTTPS website URL.'
+          }
+          $ready = $false
+          for ($attempt = 1; $attempt -le 12; $attempt++) {
+            try {
+              $response = Invoke-WebRequest -Uri "$($env:DEMO_BASE_URL.TrimEnd('/'))/health/ready" -TimeoutSec 20
+              if ($response.StatusCode -eq 200 -and $response.Content.Trim() -eq 'Healthy') {
+                $ready = $true
+                break
+              }
+            } catch {
+              Write-Host "Readiness attempt $attempt failed: $($_.Exception.Message)"
+            }
+            Start-Sleep -Seconds 10
+          }
+          if (-not $ready) {
+            throw 'The deployed demo did not pass /health/ready. Check MonsterASP.NET application logs and SQL configuration.'
+          }

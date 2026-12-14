@@ -4,10 +4,10 @@
 ![C#](https://img.shields.io/badge/C%23-14-blue)
 ![SQL Server](https://img.shields.io/badge/SQL%20Server-2022-red)
 ![Architecture](https://img.shields.io/badge/Architecture-DDD%20%7C%20CQRS%20%7C%20Vertical%20Slice-success)
-![Tests](https://img.shields.io/badge/Tests-777%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/Tests-802%20passing-brightgreen)
 ![Observability](https://img.shields.io/badge/Observability-OpenTelemetry-blueviolet)
 
-SLFMS is a large-scale backend system built with .NET 10 to explore and apply modern enterprise software architecture patterns in a realistic logistics domain.
+SLFMS is a full-stack logistics and fleet management system: a .NET 10 API and SQL Server backend with an Angular operations/customer portal, built around enterprise software architecture patterns.
 
 The system models real-world logistics operations: fleet management, driver lifecycle, shift scheduling, shipment tracking with full route history, warehouse and inventory management, billing, payment processing, insurance claims, and a complete identity layer.
 
@@ -760,6 +760,72 @@ SLFMS/
 
 ## Running the Project
 
+### Public demo on MonsterASP.NET (IIS + SQL Server)
+
+The repository includes a controlled GitHub Actions deployment for a **public demo**, not a customer production service. MonsterASP.NET currently supports .NET 10 and MSSQL, and its Free plan lists one website and one database. This project packages the Angular production build into the API website, so the UI and API use one HTTPS origin and do not need a second hosted website. See MonsterASP.NET's [current .NET 10 hosting details](https://www.monsterasp.net/.NET10-Hosting/), [ASP.NET Core + MSSQL guide](https://help.monsterasp.net/websites/frameworks/aspnet-core-with-mssql), and [GitHub Actions Web Deploy guide](https://help.monsterasp.net/websites/git-deploy/github-actions).
+
+#### 1. Create the website and SQL Server database
+
+Create a MonsterASP.NET website configured for .NET 10 and an MSSQL database in the same plan/region. Use the **local** SQL connection string from the Control Panel for the hosted site; the remote connection string is for development machines and requires remote database access. Set it as a website environment variable, not in GitHub or `appsettings.json`:
+
+```text
+ConnectionStrings__DefaultConnection=<MonsterASP local SQL Server connection string>
+```
+
+#### 2. Configure the website environment
+
+Set these values in MonsterASP.NET → Website → Scripting → Environment variables, then restart the application:
+
+```text
+ASPNETCORE_ENVIRONMENT=Demo
+Database__AutoMigrate=true
+Seed__Enabled=true
+Seed__DemoData__Enabled=true
+EmailSettings__DeliveryMode=Demo
+DataProtection__KeysPath=../private/keys
+Jwt__SecretKey=<unique random value of at least 32 characters>
+Jwt__Issuer=SLFMS-API
+Jwt__Audience=SLFMS-Client
+ApiSettings__ClientBaseUrl=https://<your-monster-site-hostname>
+Cors__AllowedOrigins__0=https://<your-monster-site-hostname>
+AllowedHosts=<your-monster-site-hostname>
+```
+
+Also set the bootstrap administrator values (`Seed__SuperAdmin__Email`, `Seed__SuperAdmin__Username`, `Seed__SuperAdmin__Password`) to strong private values. Do **not** share or publish this administrator account. Configure the public seeded customer account as follows; these credentials are intentionally public and only suitable for the disposable demo database:
+
+```text
+Seed__DemoCustomer__Email=demo.customer@slfms.local
+Seed__DemoCustomer__Username=demo-customer
+Seed__DemoCustomer__Password=DemoCustomer!ChangeMe2026
+Seed__DemoCustomer__FirstName=Demo
+Seed__DemoCustomer__LastName=Customer
+```
+
+Use a random JWT key and keep it private even for the demo. The `Demo` environment is intentionally separate from ASP.NET `Development`: Swagger/developer error pages stay off. It requires the demo mail mode, SQL connection, HTTPS client URL, persistent Data Protection key path, and a demo customer seed before startup. The key path resolves outside the public `wwwroot` directory to MonsterASP.NET's persistent private folder; see its [Data Protection key guidance](https://help.monsterasp.net/websites/configuration/data-protection-keys).
+
+The demo mail mode confirms new registrations to keep visitor onboarding simple and suppresses outbound account emails without logging their links or tokens. Password reset and email-change confirmation cannot reach a real inbox in this mode. Visitors can create their own accounts; the shared seeded customer is for viewing the sample shipment history. Do not enter personal, payment-card, or other real customer data. Demo users share and can change the seeded customer's data, so treat this database as disposable. The app uses in-process token blacklist storage without Redis and is intended for a single demo instance only.
+
+#### 3. Add Web Deploy credentials to GitHub
+
+Enable WebDeploy for the website in the MonsterASP.NET Control Panel, then add these **repository Actions secrets** using the values from its Visual Studio/WebDeploy access card:
+
+| GitHub secret | MonsterASP.NET value |
+| --- | --- |
+| `MONSTER_WEBSITE_NAME` | Website/site name |
+| `MONSTER_SERVER_URL` | Web Deploy server URL |
+| `MONSTER_SERVER_USERNAME` | Web Deploy username |
+| `MONSTER_SERVER_PASSWORD` | Web Deploy password |
+
+Add a repository **Actions variable** named `MONSTER_DEMO_BASE_URL` with the site's HTTPS URL. The SQL password and app secrets remain configured only in the MonsterASP.NET Control Panel.
+
+After adding all four Web Deploy secrets and the base URL, set the repository Actions variable `MONSTER_DEMO_DEPLOY_ENABLED` to `true`. Pushes to `demo/local-demo-build` will then deploy after all workflow checks pass. Leave it unset/false until the website settings and SQL database are ready; the job is skipped by default. The workflow can also be started manually when GitHub exposes the workflow for the selected branch.
+
+#### 4. Deploy and smoke-check
+
+After enabling deployment, push a change to `demo/local-demo-build` (or start the workflow manually when available). The workflow restores, builds and tests the backend and frontend, bundles Angular into the IIS publish output, deploys through Web Deploy, and polls `/health/ready` to verify the app can reach SQL Server. After a successful run, open the site, register a customer account or use the shared demo customer above, and exercise the customer shipment journey.
+
+MonsterASP.NET says its Free plan includes one site with 256 MB RAM and one 1 GB database; the API may exceed the free site's memory under load and the provider can recycle the app pool at its limit. Treat this as a small portfolio demo. Check the provider's [current plan limits](https://www.monsterasp.net/.NET10-Hosting/) before choosing the plan, and monitor its resource usage. This hosting arrangement is not a production service: it has no real email delivery, no distributed Redis, no payment provider, and no multi-instance guarantees.
+
 ### Clone
 
 ```bash
@@ -983,16 +1049,14 @@ Publishing is gated on a green CI run:
 dotnet test
 ```
 
-The suite currently contains **777 passing tests**:
+The suite currently contains **802 passing backend tests**:
 
-- **Domain Unit Tests** (380) — aggregate behavior for all 10 aggregates (lifecycle transitions, invariants, value-object validation, money/currency rules, etc.)
-- **Application Handler Tests** (267) — commands and queries exercised with in-memory repositories, a fake unit of work, a fake payment gateway, a fake audit service and a fake AI service; they assert tracked reads, NotFound, invalid input, pagination metadata, persistence, and that AI enrichment degrades cleanly when disabled
-- **Architecture Tests** (6) — layer dependency and consistency rules enforced with NetArchTest (Domain has no Infrastructure references, handlers and aggregates are sealed, controllers share one namespace, etc.)
-- **Interceptor / Outbox Tests** (6) — events are written to the outbox in the same save, delivered after commit, retried with back-off, and a failed save produces no side effects (real DB constraint violation on SQLite in-memory)
-- **API Contract & Integration Tests** (118) — the unified Problem Details contract over a real TestServer, composition-root guards (for example, every notification handler is registered exactly once), and `WebApplicationFactory` boots the real pipeline against EF Core in-memory: health and readiness probes, `401` Problem Details, business endpoints protected by the fallback policy, login → authorized profile access, refresh tokens stored as digests, the dashboard summary counters, paginated list metadata, page-size clamping, outbox rows written on a real endpoint, and `429` rate limiting on login. One end-to-end test replays every request the Angular services send, so a route or payload change on either side breaks the build
-- **Demo Seeder Test** (1) — the demo dataset is built through the real aggregate APIs, covers every business area, writes no outbox messages, and is idempotent across restarts
+- **Domain Unit Tests** (381) — aggregate behavior for all 10 aggregates (lifecycle transitions, invariants, value-object validation, money/currency rules, etc.)
+- **Application Handler Tests** (271) — commands and queries exercised with in-memory repositories, a fake unit of work, a fake payment gateway, a fake audit service and a fake AI service; they assert tracked reads, NotFound, invalid input, pagination metadata, persistence, and that AI enrichment degrades cleanly when disabled
+- **Architecture Tests** (12) — layer dependency and consistency rules enforced with NetArchTest (Domain has no Infrastructure references, handlers and aggregates are sealed, controllers share one namespace, etc.)
+- **API Contract & Integration Tests** (138) — the unified Problem Details contract over a real TestServer, composition-root guards (for example, every notification handler is registered exactly once), and `WebApplicationFactory` boots the real pipeline against EF Core in-memory: health and readiness probes, `401` Problem Details, business endpoints protected by the fallback policy, login → authorized profile access, refresh tokens stored as digests, the dashboard summary counters, paginated list metadata, page-size clamping, outbox rows written on a real endpoint, and `429` rate limiting on login. One end-to-end test replays every request the Angular services send, so a route or payload change on either side breaks the build
 
-The Angular app has its own **Vitest suite of 93 tests across 21 files** (`npm test` in `Front-End/`), covering the HTTP contract of every API service, the auth interceptor and guards, and the key component behaviors (pagination, detail pages, and the auth screens).
+The Angular app has its own **Vitest suite of 94 tests across 21 files** (`npm test` in `Front-End/`), covering the HTTP contract of every API service, the auth interceptor and guards, and the key component behaviors (pagination, detail pages, and the auth screens).
 
 ---
 
@@ -1019,7 +1083,7 @@ The Angular app has its own **Vitest suite of 93 tests across 21 files** (`npm t
 - Soft delete and best-effort audit logging
 - OpenTelemetry traces/metrics, structured logging and `/health/live` + `/health/ready` probes
 - A hosted `BackgroundService` draining the outbox
-- 777 passing backend tests (Domain, Application, Architecture, Outbox/interceptor, API contract and end-to-end integration) plus a 93-test Angular suite
+- 802 passing backend tests (Domain, Application, Architecture, Outbox/interceptor, API contract and end-to-end integration) plus a 94-test Angular suite
 - Clean Domain layer (EF Core / ASP.NET / AutoMapper removed from Domain; enforced by architecture tests)
 - All projects unified on a single target framework (net10.0), packages upgraded to remove known vulnerabilities
 - Collection of known real bugs fixed (unassigned controller fields, shadowed repository context, null-dereference guards)
@@ -1038,7 +1102,7 @@ The core modules were hardened without changing the monolith / Clean Architectur
 - **Cross-cutting** — no blocking `.Result` calls, `CompleteAsync` always receives the request token, read queries are no-tracking, write queries are explicitly tracked
 - **Persistence** — the read (`AsNoTracking`) vs. write (tracked `GetByIdAsync`) contract is documented per repository, and dead members that bypassed the paginated queries were removed
 
-The backend roadmap is complete. The items below are deliberate future work rather than gaps in the current scope.
+The project is a functional development/demo system. Production readiness depends on completing the deployment and operational controls in [the production readiness checklist](docs/PRODUCTION_READINESS.md); passing automated tests alone does not make a production deployment ready.
 
 ### Future Work (out of scope for this phase)
 

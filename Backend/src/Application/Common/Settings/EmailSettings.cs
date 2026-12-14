@@ -6,9 +6,9 @@ public sealed class EmailSettings
 
     /// <summary>
     /// <c>Smtp</c> (default) sends real mail. <c>Console</c> logs the message
-    /// body, including the confirmation/reset link, and reports success
-    /// without needing SMTP credentials. Use Console for local development and
-    /// demos; never in production.
+    /// body, including account links, and is for local development only.
+    /// <c>Demo</c> suppresses outbound messages without logging their bodies
+    /// and lets public demo accounts register without an email round-trip.
     /// </summary>
     public string DeliveryMode { get; set; } = "Smtp";
 
@@ -21,6 +21,14 @@ public sealed class EmailSettings
     public bool IsConsoleDelivery =>
         string.Equals(DeliveryMode, "Console", StringComparison.OrdinalIgnoreCase)
         || string.Equals(DeliveryMode, "Log", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Public-demo mail transport: confirms registrations for frictionless
+    /// exploration and acknowledges mail requests without logging tokens or
+    /// claiming an email was actually delivered.
+    /// </summary>
+    public bool IsDemoDelivery =>
+        string.Equals(DeliveryMode, "Demo", StringComparison.OrdinalIgnoreCase);
 
     public string Email { get; set; } = string.Empty;
     public string Password { get; set; } = string.Empty;

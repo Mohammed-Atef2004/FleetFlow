@@ -37,6 +37,7 @@ CoverageReports/
 project.lock.json
 project.fragment.lock.json
 artifacts/
+Backend/src/API/wwwroot/
 
 # Publish output
 [Pp]ublish/
@@ -77,8 +78,14 @@ mono_crash.*
 # Tools / generated snapshots
 repomix-output.*
 
-# Local planning notes (kept out of the published repository)
+# Local planning and session notes (kept on this machine, not published)
 ROADMAP.md
+ARCHITECTURAL_DECISIONS.md
+AUTHORIZATION_MATRIX.md
+IMPLEMENTATION_PROGRESS.md
+IMPLEMENTATION_ROADMAP.md
+NEXT_SESSION_ROADMAP.md
+PRODUCT_AUDIT.md
 
 # OS files
 .DS_Store
