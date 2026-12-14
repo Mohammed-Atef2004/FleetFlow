@@ -42,9 +42,9 @@ public class DemoDataSeederTests
         (await db.Warehouse.CountAsync()).Should().Be(3);
         (await db.InventoryItems.CountAsync()).Should().Be(6);
         (await db.InventoryMovements.CountAsync()).Should().BeGreaterThan(0);
-        (await db.Vehicles.CountAsync()).Should().Be(5);
+        (await db.Vehicles.CountAsync()).Should().Be(15);
         (await db.VehicleFuelReadings.CountAsync()).Should().BeGreaterThan(0);
-        (await db.Drivers.CountAsync()).Should().Be(4);
+        (await db.Drivers.CountAsync()).Should().Be(14);
         (await db.Shifts.CountAsync()).Should().Be(4);
         (await db.Shipments.CountAsync()).Should().Be(7);
         (await db.Invoices.CountAsync()).Should().Be(5);
@@ -57,6 +57,6 @@ public class DemoDataSeederTests
         // A restart (second run) must not duplicate the dataset.
         await seeder.SeedAsync();
         (await db.Shipments.CountAsync()).Should().Be(7);
-        (await db.Vehicles.CountAsync()).Should().Be(5);
+        (await db.Vehicles.CountAsync()).Should().Be(15);
     }
 }

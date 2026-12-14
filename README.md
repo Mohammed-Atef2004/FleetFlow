@@ -799,11 +799,18 @@ Seed__DemoCustomer__Username=demo-customer
 Seed__DemoCustomer__Password=DemoCustomer!ChangeMe2026
 Seed__DemoCustomer__FirstName=Demo
 Seed__DemoCustomer__LastName=Customer
+Seed__DemoDispatcher__Email=demo.dispatcher@slfms.local
+Seed__DemoDispatcher__Username=demo-dispatcher
+Seed__DemoDispatcher__Password=DemoDispatcher!ChangeMe2026
+Seed__DemoDispatcher__FirstName=Demo
+Seed__DemoDispatcher__LastName=Dispatcher
 ```
+
+The seeded demo dispatcher is a shared public operator account and can change operational demo records. Never reuse its password elsewhere. An optional regular Admin can be created with `Seed__DemoAdmin__Email`, `Seed__DemoAdmin__Username`, `Seed__DemoAdmin__Password`, `Seed__DemoAdmin__FirstName`, and `Seed__DemoAdmin__LastName`; keep that account private and enter its password only in the hosting control panel. The SuperAdmin bootstrap account is also private. There is no Driver login role in this application: drivers are fleet records managed by staff accounts, not interactive users.
 
 Use a random JWT key and keep it private even for the demo. The `Demo` environment is intentionally separate from ASP.NET `Development`: Swagger/developer error pages stay off. It requires the demo mail mode, SQL connection, HTTPS client URL, persistent Data Protection key path, and a demo customer seed before startup. The key path resolves outside the public `wwwroot` directory to MonsterASP.NET's persistent private folder; see its [Data Protection key guidance](https://help.monsterasp.net/websites/configuration/data-protection-keys).
 
-The demo mail mode confirms new registrations to keep visitor onboarding simple and suppresses outbound account emails without logging their links or tokens. Password reset and email-change confirmation cannot reach a real inbox in this mode. Visitors can create their own accounts; the shared seeded customer is for viewing the sample shipment history. Do not enter personal, payment-card, or other real customer data. Demo users share and can change the seeded customer's data, so treat this database as disposable. The app uses in-process token blacklist storage without Redis and is intended for a single demo instance only.
+The demo seeder creates 15 sample vehicles, 14 driver records, and sample operational, shipment, billing, and claims data on a fresh empty database. It intentionally does not overwrite a database that already contains business data. The demo mail mode confirms new registrations to keep visitor onboarding simple and suppresses outbound account emails without logging their links or tokens. Password reset and email-change confirmation cannot reach a real inbox in this mode. Visitors can create their own accounts; the shared seeded customer is for viewing the sample shipment history. Do not enter personal, payment-card, or other real customer data. Demo users share and can change the seeded customer's data, so treat this database as disposable. The app uses in-process token blacklist storage without Redis and is intended for a single demo instance only.
 
 #### 3. Add Web Deploy credentials to GitHub
 
