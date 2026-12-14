@@ -319,6 +319,10 @@ namespace API
                 .GetValue("RateLimiting:EmailChange:PermitLimit", 5);
             var emailChangeWindowSeconds = builder.Configuration
                 .GetValue("RateLimiting:EmailChange:WindowSeconds", 60);
+            var aiPermitLimit = builder.Configuration
+                .GetValue("RateLimiting:Ai:PermitLimit", 10);
+            var aiWindowSeconds = builder.Configuration
+                .GetValue("RateLimiting:Ai:WindowSeconds", 60);
 
             builder.Services.AddRateLimiter(options =>
             {
@@ -356,6 +360,25 @@ namespace API
                         {
                             PermitLimit = emailChangePermitLimit,
                             Window = TimeSpan.FromSeconds(emailChangeWindowSeconds),
+                            QueueLimit = 0,
+                            AutoReplenishment = true,
+                        });
+                });
+
+                options.AddPolicy(RateLimitPolicies.Ai, httpContext =>
+                {
+                    // AI is backed by a paid external provider. Public demo
+                    // visitors share seeded accounts, so rate-limit by domain
+                    // user ID to cap spend across all sessions using that role.
+                    var userId = httpContext.User.FindFirst("domain_user_id")?.Value
+                        ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                        ?? "unknown";
+                    return RateLimitPartition.GetFixedWindowLimiter(
+                        partitionKey: userId,
+                        factory: _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = aiPermitLimit,
+                            Window = TimeSpan.FromSeconds(aiWindowSeconds),
                             QueueLimit = 0,
                             AutoReplenishment = true,
                         });

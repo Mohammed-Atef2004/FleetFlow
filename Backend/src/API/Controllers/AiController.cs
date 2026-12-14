@@ -6,9 +6,11 @@ using Application.Features.Shipment.Queries.PredictEta;
 using Application.Features.Vehicle.Queries.FuelAnomalies;
 using Application.Features.Vehicle.Queries.MaintenanceForecast;
 using Application.Common.Ai;
+using API.Security;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 
@@ -19,6 +21,7 @@ namespace API.Controllers;
 /// </summary>
 [ApiController]
 [Authorize(Roles = "Dispatcher,Admin,SuperAdmin")]
+[EnableRateLimiting(RateLimitPolicies.Ai)]
 [Route("api/ai")]
 public sealed class AiController : ApiController
 {

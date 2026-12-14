@@ -19,4 +19,7 @@ public static class RateLimitPolicies
 
     /// <summary>Limits authenticated requests that send email-change messages.</summary>
     public const string EmailChange = "email-change";
+
+    /// <summary>Caps paid AI-provider calls per authenticated account.</summary>
+    public const string Ai = "ai";
 }
