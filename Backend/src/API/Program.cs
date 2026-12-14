@@ -153,9 +153,12 @@ namespace API
             var dataProtectionKeysPath = builder.Configuration["DataProtection:KeysPath"];
             if (!string.IsNullOrWhiteSpace(dataProtectionKeysPath))
             {
+                var resolvedKeysPath = Path.GetFullPath(
+                    dataProtectionKeysPath,
+                    builder.Environment.ContentRootPath);
                 builder.Services.AddDataProtection()
                     .SetApplicationName("SLFMS")
-                    .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeysPath));
+                    .PersistKeysToFileSystem(new DirectoryInfo(resolvedKeysPath));
             }
             // AddApplication registers MediatR (handlers + pipeline behaviors).
             // Do not call AddMediatR here as well: a second scan registers every
@@ -425,6 +428,17 @@ namespace API
             app.UseHttpsRedirection();
             app.UseCors("AllowAngular");
 
+            // MonsterASP's free tier is one IIS website plus one MSSQL
+            // database. The deployment package places Angular's production
+            // files in wwwroot so the UI and API share one origin.
+            var spaIndexPath = Path.Combine(app.Environment.WebRootPath ?? string.Empty, "index.html");
+            var hasBundledSpa = File.Exists(spaIndexPath);
+            if (hasBundledSpa)
+            {
+                app.UseDefaultFiles();
+                app.UseStaticFiles();
+            }
+
             app.UseAuthentication();
 
             // Run after authentication so account-scoped policies can use the
@@ -448,17 +462,69 @@ namespace API
                 Predicate = check => check.Tags.Contains("ready"),
             }).AllowAnonymous();
 
+            if (hasBundledSpa)
+            {
+                app.MapFallback(async context =>
+                {
+                    if (context.Request.Path.StartsWithSegments("/api") ||
+                        context.Request.Path.StartsWithSegments("/health") ||
+                        context.Request.Path.StartsWithSegments("/swagger"))
+                    {
+                        context.Response.StatusCode = StatusCodes.Status404NotFound;
+                        return;
+                    }
+
+                    if (Path.HasExtension(context.Request.Path.Value))
+                    {
+                        context.Response.StatusCode = StatusCodes.Status404NotFound;
+                        return;
+                    }
+
+                    context.Response.ContentType = "text/html; charset=utf-8";
+                    await context.Response.SendFileAsync(spaIndexPath);
+                });
+            }
+
             app.Run();
         }
 
         private static void ValidateDeploymentConfiguration(WebApplicationBuilder builder)
         {
+            var configuration = builder.Configuration;
+            var email = configuration.GetSection("EmailSettings").Get<Application.Common.Settings.EmailSettings>();
+
+            if (builder.Environment.IsEnvironment("Demo"))
+            {
+                if (email is null || !email.IsDemoDelivery)
+                    throw new InvalidOperationException("The Demo environment requires EmailSettings:DeliveryMode=Demo so no verification or reset tokens are written to hosting logs.");
+
+                if (string.IsNullOrWhiteSpace(configuration.GetConnectionString("DefaultConnection")))
+                    throw new InvalidOperationException("The Demo environment requires the hosted SQL Server connection string.");
+
+                if (string.IsNullOrWhiteSpace(configuration["DataProtection:KeysPath"]))
+                    throw new InvalidOperationException("The Demo environment requires DataProtection:KeysPath pointing at MonsterASP's private persistent folder.");
+
+                if (!configuration.GetValue<bool>("Database:AutoMigrate") ||
+                    !configuration.GetValue<bool>("Seed:DemoData:Enabled"))
+                    throw new InvalidOperationException("The Demo environment requires Database:AutoMigrate=true and Seed:DemoData:Enabled=true to initialize its disposable demo database.");
+
+                if (!configuration.GetValue<bool>("Seed:Enabled") ||
+                    string.IsNullOrWhiteSpace(configuration["Seed:DemoCustomer:Email"]) ||
+                    string.IsNullOrWhiteSpace(configuration["Seed:DemoCustomer:Username"]) ||
+                    string.IsNullOrWhiteSpace(configuration["Seed:DemoCustomer:Password"]))
+                    throw new InvalidOperationException("The Demo environment requires an explicitly configured demo customer account.");
+
+                var demoClientUrl = configuration["ApiSettings:ClientBaseUrl"];
+                if (!Uri.TryCreate(demoClientUrl, UriKind.Absolute, out var demoClientUri) || demoClientUri.Scheme != Uri.UriSchemeHttps)
+                    throw new InvalidOperationException("The Demo environment requires ApiSettings:ClientBaseUrl to be an absolute HTTPS URL.");
+
+                return;
+            }
+
             if (!builder.Environment.IsProduction())
                 return;
 
-            var configuration = builder.Configuration;
-            var email = configuration.GetSection("EmailSettings").Get<Application.Common.Settings.EmailSettings>();
-            if (email is null || email.IsConsoleDelivery ||
+            if (email is null || email.IsConsoleDelivery || email.IsDemoDelivery ||
                 string.IsNullOrWhiteSpace(email.Host) ||
                 string.IsNullOrWhiteSpace(email.Email) ||
                 string.IsNullOrWhiteSpace(email.Password))

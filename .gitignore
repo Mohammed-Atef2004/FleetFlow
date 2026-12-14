@@ -37,6 +37,7 @@ CoverageReports/
 project.lock.json
 project.fragment.lock.json
 artifacts/
+Backend/src/API/wwwroot/
 
 # Publish output
 [Pp]ublish/

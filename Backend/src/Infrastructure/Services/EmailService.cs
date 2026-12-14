@@ -28,9 +28,18 @@ namespace Infrastructure.Services
             if (string.IsNullOrWhiteSpace(to))
                 return Result.Failure(EmailErrors.Empty);
 
-            // Development/demo delivery: log the message (including the
-            // confirmation or reset link it contains) and report success, so
-            // the account flows work without SMTP credentials.
+            // The public demo cannot deliver account email. Unlike Console
+            // mode, never log message bodies or reset/verification tokens.
+            if (_emailSettings.IsDemoDelivery)
+            {
+                _logger.LogInformation(
+                    "Demo email delivery suppressed. Subject: {Subject}",
+                    subject);
+                return Result.Success();
+            }
+
+            // Local-development console delivery: log the message (including
+            // confirmation/reset links) so the account flows work without SMTP.
             if (string.Equals(_emailSettings.DeliveryMode, "Console", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(_emailSettings.DeliveryMode, "Log", StringComparison.OrdinalIgnoreCase))
             {

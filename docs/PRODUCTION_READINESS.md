@@ -32,6 +32,8 @@ Provide secrets through the hosting platform's secret manager. Never commit cred
 
 For local exploration, copy `.env.example` to `.env`, replace the sample passwords, then run `docker compose up --build`. The demo uses Console email delivery; verification and reset URLs appear in API logs. This is a convenience for testers only. Stop it with `docker compose down`; persistent SQL, Redis and data-protection volumes remain unless explicitly removed.
 
+For a public portfolio demo on MonsterASP.NET, use the dedicated `Demo` environment and the checked manual deployment workflow in the root README. It packages Angular into the ASP.NET website for the provider's one-site free plan, uses its hosted MSSQL database, stores Data Protection keys in its private persistent directory, and suppresses outbound email without logging tokens. It intentionally does not require Redis or real SMTP and is single-instance/demo-only. The provider currently documents .NET 10 + MSSQL hosting and GitHub Actions Web Deploy; configure its website/database and GitHub Web Deploy secrets before running the workflow. Do not publish or share the separately seeded SuperAdmin credentials.
+
 ## Release status
 
 No production host, SMTP account, managed database/cache, TLS certificate, payment provider or secret manager is configured in this repository. Those are environment-specific dependencies, so a production release cannot be completed or honestly validated from source changes alone. The startup checks prevent several unsafe configurations from silently starting as Production.

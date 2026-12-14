@@ -118,7 +118,7 @@ public sealed class RegisterUserCommandHandler : IRequestHandler<RegisterUserCom
         // confirmation link can never reach a real inbox. Confirm the account
         // inline instead; otherwise every demo sign-up dead-ends on "check
         // your email" and login keeps resending a link nobody can open.
-        if (_emailSettings.IsConsoleDelivery)
+        if (_emailSettings.IsConsoleDelivery || _emailSettings.IsDemoDelivery)
         {
             var identityConfirm = await _identity.ConfirmEmailAsync(identityId, token, ct);
             var domainConfirm = identityConfirm.IsSuccess

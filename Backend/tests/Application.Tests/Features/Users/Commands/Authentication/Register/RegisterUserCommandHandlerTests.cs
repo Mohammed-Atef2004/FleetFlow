@@ -131,10 +131,11 @@ public class RegisterUserCommandHandlerTests
     [Theory]
     [InlineData("Console")]
     [InlineData("Log")]
-    public async Task Handle_LogOnlyDelivery_ShouldConfirmAccount_WithoutSendingEmail(string deliveryMode)
+    [InlineData("Demo")]
+    public async Task Handle_NonSmtpDelivery_ShouldConfirmAccount_WithoutSendingEmail(string deliveryMode)
     {
-        // Console/Log only writes the message to the API log, so the link can
-        // never reach an inbox: the account must be usable right away.
+        // Non-SMTP modes cannot deliver a link to an inbox, so the account
+        // must be usable right away.
         var result = await Handler(deliveryMode).Handle(Command(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
