@@ -11,6 +11,14 @@ SLFMS is a full-stack logistics and fleet management system: a .NET 10 API and S
 
 The system models real-world logistics operations: fleet management, driver lifecycle, shift scheduling, shipment tracking with full route history, warehouse and inventory management, billing, payment processing, insurance claims, and a complete identity layer.
 
+## Live demo
+
+**[Open the SLFMS live demo](https://smart-logistics.runasp.net)** · [API readiness](https://smart-logistics.runasp.net/health/ready)
+
+The hosted demo includes the customer portal and staff operations workspace in one application. Sign in with the shared sample account using **Use demo account**, or register a new customer account to explore shipments and packages. Staff workflows cover fleet, drivers, shifts, dispatch, warehouse, billing, and claims.
+
+This is a shared public demo with sample data. Visitors can change demo records, so do not enter real customer information, payment details, or confidential data.
+
 The primary goal is to demonstrate practical, production-quality implementation of:
 
 - Domain-Driven Design (DDD) with rich Aggregate Roots

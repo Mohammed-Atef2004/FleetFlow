@@ -20,38 +20,41 @@ import { AppIconComponent } from '../../shared/components/app-icon.component';
 
       <div class="auth-hero">
         <div class="hero-inner">
-          <div class="hero-badge">SLFMS v1.0 · .NET 10 + Angular</div>
-          <h1>Smart Logistics &amp; Fleet Control Tower</h1>
-          <p>
-            End-to-end fleet lifecycle, dispatch operations, route tracking, warehouse inventory,
-            billing, and insurance claims — unified in one command center.
-          </p>
-          <div class="hero-metrics">
-            <div class="metric">
-              <strong>10</strong>
-              <span>Domain Aggregates</span>
-            </div>
-            <div class="metric">
-              <strong>TOTP</strong>
-              <span>2FA Protected</span>
-            </div>
-            <div class="metric">
-              <strong>RBAC</strong>
-              <span>Role-Based Access</span>
+          <div class="hero-brand">
+            <div class="brand-logo">SL</div>
+            <div class="brand-text">
+              <strong>SLFMS</strong>
+              <span>Logistics operations</span>
             </div>
           </div>
+          <div class="hero-copy">
+            <span class="hero-kicker">LOGISTICS MANAGEMENT</span>
+            <h1>Keep every delivery moving.</h1>
+            <p>
+              Coordinate your fleet, teams, inventory, and shipments from one clear operational workspace.
+            </p>
+            <div class="hero-capabilities" aria-label="Operations supported">
+              <div>Fleet and driver management</div>
+              <div>Dispatch and shipment tracking</div>
+              <div>Warehouse, billing, and claims</div>
+            </div>
+          </div>
+          <div class="hero-footer">A connected view of the delivery lifecycle.</div>
         </div>
       </div>
       <div class="auth-panel">
-        <div class="auth-brand">
-          <div class="brand-logo">SL</div>
-          <div class="brand-text">
-            <strong>SLFMS</strong>
-            <span>Control Tower</span>
+        <div class="auth-panel-inner">
+          <div class="auth-brand">
+            <div class="brand-logo">SL</div>
+            <div class="brand-text">
+              <strong>SLFMS</strong>
+              <span>Logistics workspace</span>
+            </div>
           </div>
-        </div>
-        <div class="auth-card">
-          <ng-content />
+          <div class="auth-card">
+            <ng-content />
+          </div>
+          <p class="auth-caption">Secure access to your operations workspace</p>
         </div>
       </div>
     </div>
@@ -96,87 +99,102 @@ import { AppIconComponent } from '../../shared/components/app-icon.component';
     }
 
     .auth-hero {
-      background: radial-gradient(circle at top right, #1e3a8a 0%, #0f172a 60%);
+      background: linear-gradient(145deg, #101f32 0%, #142b45 100%);
       color: #f8fafc;
-      padding: 48px;
+      padding: clamp(40px, 6vw, 88px);
       display: flex;
       align-items: center;
       justify-content: center;
+      border-right: 1px solid rgba(255, 255, 255, 0.08);
     }
 
     .hero-inner {
-      max-width: 460px;
+      width: 100%;
+      max-width: 480px;
+      min-height: min(620px, 76vh);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
     }
 
-    .hero-badge {
+    .hero-brand, .auth-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .hero-brand .brand-logo {
+      background: #23466b;
+      border: 1px solid rgba(255, 255, 255, 0.13);
+    }
+
+    .hero-brand .brand-text span { color: #9cafc2; }
+
+    .hero-copy { margin: 64px 0; }
+
+    .hero-kicker {
       display: inline-block;
-      padding: 5px 12px;
-      border-radius: 999px;
-      background: rgba(59, 130, 246, 0.2);
-      border: 1px solid rgba(96, 165, 250, 0.35);
-      color: #93c5fd;
-      font-size: 12px;
-      font-weight: 600;
       margin-bottom: 18px;
+      color: #a9bfd5;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
     }
 
     .auth-hero h1 {
-      margin: 0 0 14px;
-      font-size: 32px;
-      line-height: 1.2;
+      max-width: 430px;
+      margin: 0 0 16px;
+      font-size: clamp(34px, 4vw, 48px);
+      line-height: 1.12;
       font-weight: 700;
       letter-spacing: -0.02em;
     }
 
     .auth-hero p {
-      margin: 0 0 28px;
-      color: #cbd5e1;
-      font-size: 15px;
-      line-height: 1.6;
+      max-width: 430px;
+      margin: 0;
+      color: #c0ccda;
+      font-size: 16px;
+      line-height: 1.7;
     }
 
-    .hero-metrics {
+    .hero-capabilities {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
+      gap: 0;
+      margin-top: 38px;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
     }
 
-    .metric {
-      padding: 14px;
-      border-radius: 10px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      strong {
-        display: block;
-        font-size: 18px;
-        color: #ffffff;
-      }
-      span {
-        font-size: 12px;
-        color: #94a3b8;
-      }
+    .hero-capabilities > div {
+      padding: 13px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+      color: #e1e9f1;
+      font-size: 13px;
+    }
+
+    .hero-footer {
+      color: #9cafc2;
+      font-size: 12px;
+      letter-spacing: 0.02em;
     }
 
     .auth-panel {
       display: flex;
-      flex-direction: column;
-      align-items: center;
       justify-content: center;
-      gap: 18px;
-      padding: 32px 24px;
+      padding: 48px clamp(24px, 5vw, 72px);
+      background: var(--bg-canvas);
     }
 
-    .auth-brand {
-      display: none;
-      align-items: center;
-      gap: 10px;
+    .auth-panel-inner {
+      width: 100%;
+      max-width: 440px;
     }
 
     .brand-logo {
       width: 38px;
       height: 38px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, #2563eb, #06b6d4);
+      border-radius: 8px;
+      background: #1d4f7a;
       color: #ffffff;
       display: grid;
       place-items: center;
@@ -194,31 +212,37 @@ import { AppIconComponent } from '../../shared/components/app-icon.component';
         letter-spacing: 0.02em;
       }
       span {
-        font-size: 11.5px;
+        font-size: 12px;
         color: var(--text-muted);
       }
     }
 
     .auth-card {
       width: 100%;
-      max-width: 430px;
+      margin-top: 26px;
       background: var(--bg-surface);
       border: 1px solid var(--border-color);
-      border-radius: 16px;
+      border-radius: 12px;
       padding: 32px;
-      box-shadow: var(--shadow-md);
+      box-shadow: var(--shadow-sm, var(--shadow-md));
+    }
+
+    .auth-caption {
+      margin: 18px 0 0;
+      color: var(--text-muted);
+      text-align: center;
+      font-size: 12px;
     }
 
     @media (max-width: 900px) {
       .auth-page { grid-template-columns: 1fr; }
       .auth-hero { display: none; }
-      .auth-panel { padding-top: 56px; }
-      .auth-brand { display: flex; }
+      .auth-panel { min-height: 100vh; padding: 40px 24px; }
     }
 
     @media (max-width: 480px) {
-      .auth-panel { padding: 48px 16px 24px; }
-      .auth-card { padding: 24px; }
+      .auth-panel { padding: 32px 16px 24px; }
+      .auth-card { padding: 24px; margin-top: 20px; }
     }
   `]
 })
