@@ -835,7 +835,7 @@ After adding all four Web Deploy secrets and the base URL, set the repository Ac
 
 After enabling deployment, push a change to `demo/local-demo-build` (or start the workflow manually when available). The workflow restores, builds and tests the backend and frontend, bundles Angular into the IIS publish output, deploys through Web Deploy, and polls `/health/ready` to verify the app can reach SQL Server. After a successful run, open the site, register a customer account or use the shared demo customer above, and exercise the customer shipment journey.
 
-MonsterASP.NET says its Free plan includes one site with 256 MB RAM and one 1 GB database; the API may exceed the free site's memory under load and the provider can recycle the app pool at its limit. Treat this as a small portfolio demo. Check the provider's [current plan limits](https://www.monsterasp.net/.NET10-Hosting/) before choosing the plan, and monitor its resource usage. This hosting arrangement is not a production service: it has no real email delivery, no distributed Redis, no payment provider, and no multi-instance guarantees.
+MonsterASP.NET says its Free plan includes one site with 256 MB RAM and one 1 GB database; the API may exceed the free site's memory under load and the provider can recycle the app pool at its limit. Treat this as a small portfolio demo. Check the provider's [current plan limits](https://www.monsterasp.net/.NET10-Hosting/) before choosing the plan, and monitor its resource usage. This hosting arrangement is not a production service: it has no real email delivery, no distributed Redis, no multi-instance guarantees, and no configured live payment credentials. Stripe Checkout is implemented in the application, but actual collection stays unavailable until an eligible merchant account and signed webhook are configured.
 
 ### Clone
 
@@ -1117,8 +1117,9 @@ The project is a functional development/demo system. Production readiness depend
 
 ### Roadmap and remaining work
 
-- **Done in this increment** — Stripe Checkout initiation, signature-verified and idempotent webhooks, payment ownership/amount checks, expiry/failure handling, audit log query UI, and optional-AI product explanation
-- **Before accepting live payments** — configure eligible Stripe merchant credentials, verify test and live webhooks, decide refund policy, add reconciliation/alerts, and complete provider-account review
+- **Done in this increment** — Stripe Checkout initiation, signature-verified and idempotent webhooks, payment ownership/amount checks, expiry/failure handling, audit log query UI, optional-AI product explanation, and documented single-origin Angular/API deployment packaging
+- **Demo deployment status** — the GitHub Actions variable `MONSTER_DEMO_BASE_URL` is configured for `https://smart-logistics.runasp.net`. Deployment remains disabled until the four Web Deploy repository secrets and the `MONSTER_DEMO_DEPLOY_ENABLED=true` variable are configured; see the setup steps above. The current source commit has not been confirmed live on the host
+- **Before accepting live payments** — configure eligible Stripe merchant credentials on the host, verify test and live webhooks, decide refund policy, add reconciliation/alerts, and complete provider-account review
 - **Before a multi-instance production launch** — outbox leasing/locking and retention, refresh-token families/multi-device revocation, distributed rate limiting, production telemetry/alerts and recovery drills
 - **Keep deferred until scale requires them** — broker-backed event consumers, SignalR, a separate denormalized read database, trip optimization solver, and scheduled reporting. Current transactional outbox and SQL projections fit a single-site demo without operating extra infrastructure
 - **AI decision** — deterministic, explainable analytics stay available by default; the LLM remains an optional explanation layer and never authorizes or executes fleet, claims, inventory, or payment decisions. This is intentional scope control, not a dependency required for the product to run
