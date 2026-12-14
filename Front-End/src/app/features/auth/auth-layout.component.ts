@@ -21,9 +21,9 @@ import { AppIconComponent } from '../../shared/components/app-icon.component';
       <div class="auth-hero">
         <div class="hero-inner">
           <div class="hero-brand">
-            <div class="brand-logo">SL</div>
+            <div class="brand-logo">FF</div>
             <div class="brand-text">
-              <strong>SLFMS</strong>
+              <strong>FleetFlow</strong>
               <span>Logistics operations</span>
             </div>
           </div>
@@ -45,9 +45,9 @@ import { AppIconComponent } from '../../shared/components/app-icon.component';
       <div class="auth-panel">
         <div class="auth-panel-inner">
           <div class="auth-brand">
-            <div class="brand-logo">SL</div>
+            <div class="brand-logo">FF</div>
             <div class="brand-text">
-              <strong>SLFMS</strong>
+              <strong>FleetFlow</strong>
               <span>Logistics workspace</span>
             </div>
           </div>

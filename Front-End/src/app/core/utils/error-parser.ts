@@ -7,7 +7,7 @@ export function parseApiError(err: unknown, fallback = 'An unexpected error occu
 
   if (err instanceof HttpErrorResponse) {
     if (err.status === 0) {
-      return 'Cannot reach the SLFMS API server. Make sure the backend is running on http://localhost:5022.';
+      return 'Cannot reach the FleetFlow API server. Make sure the backend is running on http://localhost:5022.';
     }
 
     const body = err.error;

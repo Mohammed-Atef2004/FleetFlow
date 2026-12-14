@@ -42,6 +42,6 @@ describe('AuthLayoutComponent', () => {
 
     const brand = fixture.nativeElement.querySelector('.auth-brand');
     expect(brand).toBeTruthy();
-    expect(brand.textContent).toContain('SLFMS');
+    expect(brand.textContent).toContain('FleetFlow');
   });
 });

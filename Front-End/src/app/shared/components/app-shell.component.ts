@@ -20,10 +20,10 @@ interface NavGroup {
       <a class="skip-link" href="#main-content">Skip to main content</a>
       <aside class="sidebar" [class.mobile-open]="mobileOpen()">
         <div class="brand">
-          <div class="brand-logo">SL</div>
+          <div class="brand-logo">FF</div>
           @if (!collapsed()) {
             <div class="brand-text">
-              <strong>SLFMS</strong>
+              <strong>FleetFlow</strong>
               <span>{{ auth.userRole() === 'Customer' ? 'Customer Portal' : 'Control Tower' }}</span>
             </div>
           }
@@ -508,7 +508,7 @@ export class AppShellComponent {
 
   readonly apiStatusTitle = computed(() =>
     this.apiStatus.status() === 'offline'
-      ? 'The SLFMS API is not reachable. Some actions will fail until it recovers.'
+      ? 'The FleetFlow API is not reachable. Some actions will fail until it recovers.'
       : 'Health is checked every 60 seconds via /health/live.'
   );
 

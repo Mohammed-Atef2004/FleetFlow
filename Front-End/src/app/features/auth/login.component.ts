@@ -16,7 +16,7 @@ import { environment } from '../../../environments/environment';
     <app-auth-layout>
       @if (!twoFactorUserId()) {
         <div class="auth-head">
-          <h2>Sign in to SLFMS</h2>
+          <h2>Sign in to FleetFlow</h2>
           <p>Enter your credentials to access the fleet &amp; logistics dashboard.</p>
         </div>
 
@@ -49,7 +49,7 @@ import { environment } from '../../../environments/environment';
               autocomplete="email"
               autofocus
               [(ngModel)]="email"
-              placeholder="operator@slfms.com"
+              placeholder="operator@example.com"
             />
           </div>
 
